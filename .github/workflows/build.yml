@@ -17,7 +17,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
-          cp "html_de_jornada_depótiva.html" www/app_original.html
+          cp "html_de_jornada_depotiva.html" www/app_original.html
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
