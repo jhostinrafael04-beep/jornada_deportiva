@@ -17,7 +17,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
-          cp "html_de_jornada_deportiva.html" www/app_original.html
+          cp html_de_jornada_*.html www/app_original.html
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -30,19 +30,30 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Inicializar Capacitor y proyecto Android
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Finanzas Jornada" "com.finanzas.jornada" --web-dir=www
           npx cap add android
           npx cap sync android
+
+      - name: Resolver conflicto de clases duplicadas de Kotlin
+        run: |
+          cat << 'EOF' >> android/app/build.gradle
+          dependencies {
+              implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+          }
+          EOF
 
       - name: Compilar APK con Gradle
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Subir APK resultante
         uses: actions/upload-artifact@v4
