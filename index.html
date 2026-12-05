@@ -444,6 +444,127 @@
           });
         } catch (e) {}
       }
+          // --- RECIBOS INDIVIDUALES EN PDF PARA WHATSAPP (AÑADIDO INDEPENDIENTE) ---
+      setInterval(() => {
+        const frame = document.getElementById('app-frame');
+        if (!frame || !frame.contentWindow) return;
+        const doc = frame.contentWindow.document;
+        const datos = JSON.parse(obtenerDatosApp() || '{}');
+        const incomes = datos.incomes || [];
+        const expenses = datos.expenses || [];
+
+        doc.querySelectorAll('#incomeTableBody tr').forEach((tr, idx) => {
+          if (!incomes[idx]) return;
+          const td = tr.lastElementChild;
+          if (td && !td.querySelector('.btn-recibo-ind')) {
+            const btn = doc.createElement('button');
+            btn.type = 'button';
+            btn.title = 'Enviar Recibo PDF por WhatsApp';
+            btn.className = 'btn-recibo-ind text-emerald-400 hover:text-emerald-300 p-1.5 mr-1 transition';
+            btn.innerHTML = '<i class="fa-solid fa-file-invoice-dollar"></i>';
+            btn.onclick = () => generarReciboIndividualPDF('INGRESO', incomes[idx], datos);
+            td.insertBefore(btn, td.firstChild);
+          }
+        });
+
+        doc.querySelectorAll('#expenseTableBody tr').forEach((tr, idx) => {
+          if (!expenses[idx]) return;
+          const td = tr.lastElementChild;
+          if (td && !td.querySelector('.btn-recibo-ind')) {
+            const btn = doc.createElement('button');
+            btn.type = 'button';
+            btn.title = 'Enviar Comprobante PDF por WhatsApp';
+            btn.className = 'btn-recibo-ind text-amber-400 hover:text-amber-300 p-1.5 mr-1 transition';
+            btn.innerHTML = '<i class="fa-solid fa-file-invoice-dollar"></i>';
+            btn.onclick = () => generarReciboIndividualPDF('EGRESO', expenses[idx], datos);
+            td.insertBefore(btn, td.firstChild);
+          }
+        });
+      }, 1500);
+
+      async function generarReciboIndividualPDF(tipo, item, datosJornada) {
+        try {
+          const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+          if (!jsPDFConstructor) {
+            alert("Librería PDF aún cargando, intenta en un segundo.");
+            return;
+          }
+
+          const pdf = new jsPDFConstructor({ unit: 'pt', format: [360, 480] });
+          const fecha = datosJornada.date || new Date().toISOString().split('T')[0];
+          const cancha = datosJornada.fieldName || 'Cancha General';
+          const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
+          const esIngreso = tipo === 'INGRESO';
+
+          // Encabezado
+          pdf.setFillColor(15, 23, 42);
+          pdf.rect(0, 0, 360, 75, 'F');
+          pdf.setTextColor(255, 255, 255);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(14);
+          pdf.text(esIngreso ? "RECIBO DE INGRESO" : "COMPROBANTE DE EGRESO", 180, 32, { align: "center" });
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(9);
+          pdf.text("N° " + String(item.id || Date.now()).slice(-6) + "  |  Fecha: " + fecha, 180, 52, { align: "center" });
+
+          // Datos principales
+          pdf.setTextColor(30, 41, 59);
+          let y = 105;
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(9);
+          pdf.text("ESCENARIO / CANCHA:", 25, y);
+          pdf.setFont("helvetica", "normal");
+          pdf.text(String(cancha).substring(0, 42), 25, y + 14);
+          y += 38;
+
+          pdf.setFont("helvetica", "bold");
+          pdf.text(esIngreso ? "RECIBIDO DE / CONCEPTO:" : "PAGADO A / CATEGORÍA:", 25, y);
+          pdf.setFont("helvetica", "normal");
+          const titulo = esIngreso ? item.title : item.category;
+          pdf.text(String(titulo).substring(0, 42), 25, y + 14);
+          y += 38;
+
+          pdf.setFont("helvetica", "bold");
+          pdf.text("DETALLE DE LA OPERACIÓN:", 25, y);
+          pdf.setFont("helvetica", "normal");
+          const detalle = esIngreso ? (item.type + " - " + item.subtitle) : item.details;
+          const lineasDetalle = pdf.splitTextToSize(String(detalle), 310);
+          pdf.text(lineasDetalle, 25, y + 14);
+          y += 22 + (lineasDetalle.length * 12);
+
+          // Recuadro de valor
+          pdf.setFillColor(esIngreso ? 240 : 255, esIngreso ? 253 : 241, esIngreso ? 244 : 242);
+          pdf.setDrawColor(esIngreso ? 22 : 225, esIngreso ? 163 : 29, esIngreso ? 74 : 72);
+          pdf.roundedRect(25, y, 310, 52, 6, 6, 'FD');
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(10);
+          pdf.setTextColor(71, 85, 105);
+          pdf.text("VALOR TOTAL:", 40, y + 30);
+
+          pdf.setFontSize(16);
+          pdf.setTextColor(esIngreso ? 21 : 190, esIngreso ? 128 : 18, esIngreso ? 61 : 60);
+          pdf.text(fmt(item.amount), 320, y + 32, { align: "right" });
+
+          // Firma
+          y += 105;
+          pdf.setDrawColor(148, 163, 184);
+          pdf.line(80, y, 280, y);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(8);
+          pdf.setTextColor(100, 116, 139);
+          pdf.text("Firma / Sello Autorizado", 180, y + 13, { align: "center" });
+
+          const nombreLimpio = String(titulo).replace(/[^a-zA-Z0-9]/g, '_').substring(0, 20);
+          const filename = (esIngreso ? "Recibo_" : "Comprobante_") + nombreLimpio + "_" + fecha + ".pdf";
+          const dataUri = pdf.output('datauristring');
+          const base64 = dataUri.split(',')[1];
+          await guardarYCompartirArchivo(filename, base64);
+        } catch (err) {
+          alert("Error al generar recibo: " + err.message);
+        }
+      }
     </script>
   </body>
   </html>
