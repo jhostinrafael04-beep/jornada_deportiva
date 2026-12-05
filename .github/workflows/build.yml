@@ -35,6 +35,7 @@ jobs:
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Finanzas Jornada" "com.finanzas.jornada" --web-dir=www
+          node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("capacitor.config.json")); c.plugins={CapacitorHttp:{enabled:true}}; fs.writeFileSync("capacitor.config.json", JSON.stringify(c,null,2));'
           npx cap add android
           npx cap sync android
 
