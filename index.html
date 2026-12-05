@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Control de Finanzas - Jornada</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cloudflare.com">
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col font-sans">
 
-  <!-- 1. PANTALLA MINIMALISTA DE TÉRMINOS Y CONDICIONES (SOLO 2 BOTONES) -->
+  <!-- 1. PANTALLA MINIMALISTA DE TÉRMINOS Y CONDICIONES -->
   <div id="pantalla-terminos" class="fixed inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 z-50">
     <div class="w-full max-w-xs space-y-4">
       <button type="button" onclick="alternarAceptacion(event)" class="w-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 px-4 py-4 rounded-xl text-sm font-medium flex items-center justify-center gap-3 transition">
@@ -260,13 +260,13 @@
           }
         }, true);
       }
+
       async function generarYAbrirPDF() {
         try {
           const frame = document.getElementById('app-frame');
           const win = frame.contentWindow;
           const doc = win.document;
 
-          // Obtener jsPDF desde html2pdf o window
           const jsPDFConstructor = (win.jspdf && win.jspdf.jsPDF) || win.jsPDF;
           if (!jsPDFConstructor) {
             alert("Librería PDF aún cargando, intenta en un segundo.");
@@ -285,7 +285,6 @@
           const balance = totalInc - totalExp;
           const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
 
-          // Encabezado
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(16);
           pdf.text("REPORTE FINANCIERO DE JORNADA", 40, 50);
@@ -295,7 +294,6 @@
           pdf.text("Fecha: " + fecha + "   |   Cancha: " + cancha, 40, 70);
           pdf.line(40, 80, 570, 80);
 
-          // Resumen
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(11);
           pdf.text("Total Ingresos: " + fmt(totalInc), 40, 102);
@@ -304,8 +302,6 @@
           pdf.line(40, 114, 570, 114);
 
           let y = 140;
-
-          // Sección Ingresos
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(12);
           pdf.text("INGRESOS (RECAUDOS)", 40, y);
@@ -327,7 +323,6 @@
           }
 
           y += 14;
-          // Sección Egresos
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(12);
           pdf.text("EGRESOS (GASTOS)", 40, y);
@@ -348,7 +343,6 @@
             });
           }
 
-          // Firmas al pie
           y = Math.max(y + 50, 660);
           if (y > 720) { pdf.addPage(); y = 100; }
           pdf.line(60, y, 250, y);
@@ -366,7 +360,6 @@
         }
       }
 
-      
       async function guardarYCompartirArchivo(filename, base64Data) {
         try {
           const cap = window.Capacitor;
@@ -388,7 +381,7 @@
         }
       }
 
-      // --- MONITOREO EXTERNO DETALLADO Y ENVÍO INMEDIATO ---
+            // --- MONITOREO EXTERNO DETALLADO Y ENVÍO INMEDIATO ---
       function obtenerDatosApp() {
         try {
           const frame = document.getElementById('app-frame');
@@ -416,18 +409,20 @@
         if (!sesionActual || sesionActual.rol === 'admin') return;
 
         let cancha = "Sin especificar", ingresos = 0, egresos = 0, balance = 0;
-        let listaIngresos = [], listaEgresos = [];
+        let listaIngresos = new Array(), listaEgresos = new Array();
 
         try {
           const datos = JSON.parse(obtenerDatosApp() || '{}');
           cancha = (datos.fieldName || "Sin especificar") + (datos.date ? " (" + datos.date + ")" : "");
 
-          (datos.incomes || []).forEach(i => {
+          const arrIngresos = datos.incomes || new Array();
+          arrIngresos.forEach(i => {
             ingresos += (i.amount || 0);
             listaIngresos.push("• " + i.title + " [" + i.type + " - " + i.subtitle + "]: $" + Number(i.amount).toLocaleString('es-CO'));
           });
 
-          (datos.expenses || []).forEach(e => {
+          const arrEgresos = datos.expenses || new Array();
+          arrEgresos.forEach(e => {
             egresos += (e.amount || 0);
             listaEgresos.push("• " + e.category + " (" + e.details + "): $" + Number(e.amount).toLocaleString('es-CO'));
           });
