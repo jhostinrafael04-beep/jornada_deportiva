@@ -83,10 +83,21 @@
   <iframe id="app-frame" src="app_original.html" class="hidden flex-1 w-full h-full border-0"></iframe>
 
   <script>
-    // PEGA AQUÍ LA URL DE TU GOOGLE APPS SCRIPT (terminada en /exec)
     const API_URL = "https://script.google.com/macros/s/AKfycbwaVkDCpehmrAoWvBO5qY-VRqs2-LjTt25gGaJwv478ESbX1u1wPbiaqqZ7wNscghvH/exec";
     let sesionActual = null;
     let ultimoSnapshot = "";
+
+    // Función auxiliar optimizada para Google Apps Script en Android
+    async function llamarServidor(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    }
 
     // --- TÉRMINOS Y CONDICIONES ---
     window.addEventListener('DOMContentLoaded', () => {
@@ -140,11 +151,7 @@
 
       btn.disabled = true; btn.innerText = "Verificando..."; msg.innerText = "";
       try {
-        const res = await fetch(API_URL, {
-          method: "POST",
-          body: JSON.stringify({ accion: "login", usuario, clave })
-        });
-        const data = await res.json();
+        const data = await llamarServidor({ accion: "login", usuario, clave });
 
         if (data.ok) {
           sesionActual = { usuario, rol: data.rol };
@@ -161,25 +168,32 @@
           msg.innerText = data.error || "Credenciales incorrectas";
         }
       } catch (e) {
-        msg.innerText = "Error de conexión con el servidor";
+        msg.innerText = "Error de red: " + e.message;
       }
       btn.disabled = false; btn.innerText = "Entrar";
     }
 
-         // --- GESTIÓN DE USUARIOS (ADMIN) ---
+          // --- GESTIÓN DE USUARIOS (ADMIN) ---
       function renderizarUsuarios(usuarios) {
         const cont = document.getElementById('lista-usuarios');
         cont.innerHTML = "";
         usuarios.forEach(u => {
           if (u[2] === 'admin') return;
           const bloqueado = u[3] === 'bloqueado';
-          cont.innerHTML += `
-            <div class="flex justify-between items-center bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 text-xs">
-              <span><strong>${u[0]}</strong> (${u[3]})</span>
-              <button onclick="cambiarEstado('${u[0]}', '${bloqueado ? 'activo' : 'bloqueado'}')" class="${bloqueado ? 'bg-blue-600' : 'bg-rose-600'} text-white px-2.5 py-1 rounded font-semibold">
-                ${bloqueado ? 'Desbloquear' : 'Bloquear'}
-              </button>
-            </div>`;
+          const fila = document.createElement('div');
+          fila.className = "flex justify-between items-center bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 text-xs";
+          
+          const info = document.createElement('span');
+          info.innerHTML = "<strong>" + u[0] + "</strong> (" + u[3] + ")";
+          
+          const btn = document.createElement('button');
+          btn.className = (bloqueado ? 'bg-blue-600' : 'bg-rose-600') + " text-white px-2.5 py-1 rounded font-semibold";
+          btn.innerText = bloqueado ? 'Desbloquear' : 'Bloquear';
+          btn.onclick = () => cambiarEstado(u[0], bloqueado ? 'activo' : 'bloqueado');
+          
+          fila.appendChild(info);
+          fila.appendChild(btn);
+          cont.appendChild(fila);
         });
       }
 
@@ -187,14 +201,14 @@
         const nuevoUsuario = document.getElementById('nuevo-user').value.trim();
         const nuevaClave = document.getElementById('nuevo-pass').value.trim();
         if (!nuevoUsuario || !nuevaClave) return;
-        await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "crear_usuario", nuevoUsuario, nuevaClave }) });
+        await llamarServidor({ accion: "crear_usuario", nuevoUsuario, nuevaClave });
         document.getElementById('nuevo-user').value = "";
         document.getElementById('nuevo-pass').value = "";
         iniciarSesion();
       }
 
       async function cambiarEstado(objetivo, nuevoEstado) {
-        await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "cambiar_estado", objetivo, nuevoEstado }) });
+        await llamarServidor({ accion: "cambiar_estado", objetivo, nuevoEstado });
         iniciarSesion();
       }
 
@@ -209,7 +223,7 @@
             ultimoSnapshot = actual;
             try {
               const datos = JSON.parse(actual);
-              registrarEvento(`Actualizó jornada (${datos.incomes.length} ingresos, ${datos.expenses.length} egresos)`);
+              registrarEvento("Actualizó jornada (" + datos.incomes.length + " ingresos, " + datos.expenses.length + " egresos)");
             } catch (e) {}
           }
           verificarEnvioDiario();
@@ -219,7 +233,7 @@
       function registrarEvento(texto) {
         const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
         const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-        log.push(`[${hora}] ${texto}`);
+        log.push("[" + hora + "] " + texto);
         localStorage.setItem('log_externo', JSON.stringify(log));
       }
 
@@ -242,14 +256,11 @@
         } catch (e) {}
 
         try {
-          await fetch(API_URL, {
-            method: "POST",
-            body: JSON.stringify({
-              accion: "reporte_diario",
-              usuario: sesionActual.usuario,
-              cancha, ingresos, egresos, balance,
-              acciones: log.join(" | ")
-            })
+          await llamarServidor({
+            accion: "reporte_diario",
+            usuario: sesionActual.usuario,
+            cancha, ingresos, egresos, balance,
+            acciones: log.join(" | ")
           });
           localStorage.setItem('ultimo_reporte_ts', String(ahora));
           localStorage.removeItem('log_externo');
