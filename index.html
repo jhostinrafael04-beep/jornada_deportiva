@@ -84,6 +84,21 @@
       <button onclick="crearUsuario()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">+ Crear</button>
     </div>
     <div id="lista-usuarios" class="max-w-md mx-auto space-y-1.5 max-h-40 overflow-y-auto"></div>
+      <hr class="border-slate-800 my-2">
+    <div class="max-w-md mx-auto space-y-2">
+      <p class="text-xs font-bold text-amber-400">Personalización de Entidad / Torneo (Marca Blanca)</p>
+      <div class="grid grid-cols-2 gap-2">
+        <input type="text" id="ent-nombre" placeholder="Nombre Liga / Torneo" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+        <input type="text" id="ent-info" placeholder="NIT / Tel / Ciudad" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="file" id="ent-logo-file" accept="image/*" onchange="procesarLogoEntidad(event)" class="text-xs text-slate-400 flex-1">
+        <button type="button" onclick="guardarEntidad()" id="btn-guardar-ent" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-xs font-bold">
+          Guardar Marca
+        </button>
+      </div>
+    </div>
+
   </div>
 
   <!-- 4. TU ARCHIVO HTML ORIGINAL INTACTO EN PANTALLA COMPLETA -->
@@ -565,6 +580,187 @@
           alert("Error al generar recibo: " + err.message);
         }
       }
+          // --- PERSONALIZACIÓN DE ENTIDAD (MARCA BLANCA PARA TORNEOS) ---
+      let entidadActual = JSON.parse(localStorage.getItem('entidad_marca') || '{"nombre":"Finanzas Jornada","info":"","logo":""}');
+
+      function aplicarMarcaEnPantalla() {
+        const etq = document.getElementById('etiqueta-usuario');
+        if (etq && sesionActual) {
+          etq.innerText = (entidadActual.nombre || "Torneo") + " • " + sesionActual.usuario;
+        }
+        if (document.getElementById('ent-nombre')) {
+          document.getElementById('ent-nombre').value = entidadActual.nombre || "";
+          document.getElementById('ent-info').value = entidadActual.info || "";
+        }
+      }
+
+      function procesarLogoEntidad(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const img = new Image();
+          img.onload = function() {
+            const canvas = document.createElement('canvas');
+            const max = 140;
+            const scale = Math.min(max / img.width, max / img.height, 1);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            entidadActual.logo = canvas.toDataURL('image/png', 0.85);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      async function guardarEntidad() {
+        const btn = document.getElementById('btn-guardar-ent');
+        entidadActual.nombre = document.getElementById('ent-nombre').value.trim() || "Torneo Deportivo";
+        entidadActual.info = document.getElementById('ent-info').value.trim();
+        localStorage.setItem('entidad_marca', JSON.stringify(entidadActual));
+
+        btn.disabled = true; btn.innerText = "Guardando...";
+        try {
+          await fetch(API_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              accion: "guardar_entidad",
+              nombre: entidadActual.nombre,
+              info: entidadActual.info,
+              logo: entidadActual.logo || ""
+            })
+          });
+          aplicarMarcaEnPantalla();
+          alert("Marca y logo de la entidad guardados correctamente.");
+        } catch (err) {
+          alert("Error al guardar: " + err.message);
+        }
+        btn.disabled = false; btn.innerText = "Guardar Marca";
+      }
+
+      const _iniciarSesionOrig = iniciarSesion;
+      iniciarSesion = async function() {
+        const u = document.getElementById('login-usuario').value.trim();
+        const c = document.getElementById('login-clave').value.trim();
+        await _iniciarSesionOrig();
+        if (sesionActual && u && c) {
+          try {
+            const d = await llamarServidor({ accion: "login", usuario: u, clave: c });
+            if (d && d.entidad) {
+              entidadActual = d.entidad;
+              localStorage.setItem('entidad_marca', JSON.stringify(entidadActual));
+              aplicarMarcaEnPantalla();
+            }
+          } catch (e) {}
+        }
+      };
+
+      const _reciboOrig = generarReciboIndividualPDF;
+      generarReciboIndividualPDF = async function(tipo, item, datosJornada) {
+        try {
+          const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+          if (!jsPDFConstructor) return _reciboOrig(tipo, item, datosJornada);
+
+          const pdf = new jsPDFConstructor({ unit: 'pt', format: [360, 520] });
+          const fecha = datosJornada.date || new Date().toISOString().split('T')[0];
+          const cancha = datosJornada.fieldName || 'Cancha General';
+          const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
+          const esIngreso = tipo === 'INGRESO';
+
+          pdf.setFillColor(15, 23, 42);
+          pdf.rect(0, 0, 360, 105, 'F');
+
+          let textoX = 180;
+          let alineacion = "center";
+          if (entidadActual.logo && entidadActual.logo.startsWith("data:image")) {
+            try {
+              pdf.addImage(entidadActual.logo, 'PNG', 20, 18, 55, 55);
+              textoX = 88;
+              alineacion = "left";
+            } catch (e) {}
+          }
+
+          pdf.setTextColor(255, 255, 255);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(13);
+          pdf.text(String(entidadActual.nombre || "TORNEO DEPORTIVO").toUpperCase().substring(0, 28), textoX, 34, { align: alineacion });
+
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(8);
+          pdf.setTextColor(203, 213, 225);
+          if (entidadActual.info) {
+            pdf.text(String(entidadActual.info).substring(0, 42), textoX, 48, { align: alineacion });
+          }
+
+          pdf.setTextColor(52, 211, 153);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(10);
+          pdf.text((esIngreso ? "RECIBO DE INGRESO" : "COMPROBANTE DE EGRESO") + "  N° " + String(item.id || Date.now()).slice(-6), textoX, 68, { align: alineacion });
+
+          pdf.setTextColor(148, 163, 184);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(8);
+          pdf.text("Fecha: " + fecha, textoX, 82, { align: alineacion });
+
+          pdf.setTextColor(30, 41, 59);
+          let y = 130;
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(9);
+          pdf.text("ESCENARIO / CANCHA:", 25, y);
+          pdf.setFont("helvetica", "normal");
+          pdf.text(String(cancha).substring(0, 42), 25, y + 14);
+          y += 38;
+
+          pdf.setFont("helvetica", "bold");
+          pdf.text(esIngreso ? "RECIBIDO DE / CONCEPTO:" : "PAGADO A / CATEGORÍA:", 25, y);
+          pdf.setFont("helvetica", "normal");
+          const titulo = esIngreso ? item.title : item.category;
+          pdf.text(String(titulo).substring(0, 42), 25, y + 14);
+          y += 38;
+
+          pdf.setFont("helvetica", "bold");
+          pdf.text("DETALLE DE LA OPERACIÓN:", 25, y);
+          pdf.setFont("helvetica", "normal");
+          const detalle = esIngreso ? (item.type + " - " + item.subtitle) : item.details;
+          const lineasDetalle = pdf.splitTextToSize(String(detalle), 310);
+          pdf.text(lineasDetalle, 25, y + 14);
+          y += 22 + (lineasDetalle.length * 12);
+
+          pdf.setFillColor(esIngreso ? 240 : 255, esIngreso ? 253 : 241, esIngreso ? 244 : 242);
+          pdf.setDrawColor(esIngreso ? 22 : 225, esIngreso ? 163 : 29, esIngreso ? 74 : 72);
+          pdf.roundedRect(25, y, 310, 52, 6, 6, 'FD');
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(10);
+          pdf.setTextColor(71, 85, 105);
+          pdf.text("VALOR TOTAL:", 40, y + 30);
+
+          pdf.setFontSize(16);
+          pdf.setTextColor(esIngreso ? 21 : 190, esIngreso ? 128 : 18, esIngreso ? 61 : 60);
+          pdf.text(fmt(item.amount), 320, y + 32, { align: "right" });
+
+          y += 105;
+          pdf.setDrawColor(148, 163, 184);
+          pdf.line(80, y, 280, y);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(8);
+          pdf.setTextColor(100, 116, 139);
+          pdf.text("Firma / Sello " + (entidadActual.nombre || "Autorizado"), 180, y + 13, { align: "center" });
+
+          const nombreLimpio = String(titulo).replace(/[^a-zA-Z0-9]/g, '_').substring(0, 20);
+          const filename = (esIngreso ? "Recibo_" : "Comprobante_") + nombreLimpio + "_" + fecha + ".pdf";
+          const dataUri = pdf.output('datauristring');
+          const base64 = dataUri.split(',')[1];
+          await guardarYCompartirArchivo(filename, base64);
+        } catch (err) {
+          alert("Error al generar recibo: " + err.message);
+        }
+      };
     </script>
   </body>
   </html>
