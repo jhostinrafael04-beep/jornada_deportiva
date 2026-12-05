@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Finanzas - Jornada</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col font-sans">
+
+  <!-- 1. PANTALLA MINIMALISTA DE TÉRMINOS Y CONDICIONES (SOLO 2 BOTONES) -->
+  <div id="pantalla-terminos" class="fixed inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 z-50">
+    <div class="w-full max-w-xs space-y-4">
+      <button type="button" onclick="alternarAceptacion(event)" class="w-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 px-4 py-4 rounded-xl text-sm font-medium flex items-center justify-center gap-3 transition">
+        <input type="checkbox" id="check-terminos" class="w-5 h-5 accent-emerald-600 pointer-events-none rounded">
+        <span>Aceptar <span onclick="abrirModalTerminos(event)" class="text-emerald-400 underline font-bold">Términos y Condiciones</span></span>
+      </button>
+      <button type="button" id="btn-continuar" disabled onclick="confirmarTerminos()" class="w-full bg-slate-800 text-slate-500 py-4 rounded-xl text-base font-bold cursor-not-allowed transition">
+        Continuar
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL CON EL TEXTO LEGAL COMPLETO -->
+  <div id="modal-terminos" onclick="cerrarModalTerminos()" class="fixed inset-0 bg-black/85 hidden items-center justify-center p-4 z-[60]">
+    <div onclick="event.stopPropagation()" class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h3 class="font-bold text-lg text-white">Términos y Condiciones</h3>
+        <button onclick="cerrarModalTerminos()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+      <div class="text-xs text-slate-300 space-y-3 max-h-64 overflow-y-auto leading-relaxed">
+        <p><strong>1. Aceptación:</strong> Al continuar, usted acepta de forma libre y expresa estos términos de uso.</p>
+        <p><strong>2. Registro de Actividad y Auditoría:</strong> Para fines de control operativo y contable, la aplicación registra las operaciones realizadas dentro de esta plataforma y envía un informe diario consolidado al administrador del sistema.</p>
+        <p><strong>3. Alcance:</strong> La aplicación no accede a archivos personales, mensajes, contactos ni datos externos del teléfono.</p>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="aceptarDesdeModal()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-lg text-sm font-bold">Aceptar y cerrar</button>
+        <button onclick="cerrarModalTerminos()" class="bg-slate-800 text-slate-300 px-4 py-2.5 rounded-lg text-sm">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. PANTALLA DE LOGIN -->
+  <div id="pantalla-login" class="fixed inset-0 bg-slate-950 hidden flex-col items-center justify-center p-6 z-40">
+    <div class="bg-slate-900 border border-slate-800 p-7 rounded-2xl w-full max-w-sm shadow-2xl space-y-5">
+      <div class="text-center space-y-1">
+        <div class="inline-flex bg-emerald-600/20 text-emerald-500 p-3 rounded-2xl mb-1">
+          <i class="fa-solid fa-futbol text-2xl"></i>
+        </div>
+        <h2 class="text-xl font-bold text-white">Acceso al Sistema</h2>
+        <p class="text-xs text-slate-400">Ingresa usuario y contraseña</p>
+      </div>
+      <div class="space-y-3">
+        <input type="text" id="login-usuario" placeholder="Usuario" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+        <input type="password" id="login-clave" placeholder="Contraseña" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+        <button id="btn-entrar" onclick="iniciarSesion()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm transition">
+          Entrar
+        </button>
+      </div>
+      <p id="login-msg" class="text-rose-400 text-xs text-center min-h-[16px]"></p>
+    </div>
+  </div>
+
+  <!-- 3. BARRA Y PANEL DE ADMINISTRADOR (SOLO VISIBLE PARA ADMIN) -->
+  <div id="barra-admin" class="hidden bg-slate-900 border-b border-amber-500/40 px-4 py-2 flex justify-between items-center text-xs z-30">
+    <span class="text-amber-400 font-bold"><i class="fa-solid fa-shield-halved mr-1"></i> Modo Administrador</span>
+    <button onclick="document.getElementById('panel-admin').classList.toggle('hidden')" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-semibold">
+      Gestionar Usuarios
+    </button>
+  </div>
+
+  <div id="panel-admin" class="hidden bg-slate-900 border-b border-slate-700 p-4 space-y-3 z-30">
+    <div class="flex gap-2 max-w-md mx-auto">
+      <input type="text" id="nuevo-user" placeholder="Nuevo usuario" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+      <input type="text" id="nuevo-pass" placeholder="Clave" class="w-28 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+      <button onclick="crearUsuario()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">+ Crear</button>
+    </div>
+    <div id="lista-usuarios" class="max-w-md mx-auto space-y-1.5 max-h-40 overflow-y-auto"></div>
+  </div>
+
+  <!-- 4. TU ARCHIVO HTML ORIGINAL INTACTO EN PANTALLA COMPLETA -->
+  <iframe id="app-frame" src="app_original.html" class="hidden flex-1 w-full h-full border-0"></iframe>
+
+  <script>
+    // PEGA AQUÍ LA URL DE TU GOOGLE APPS SCRIPT (terminada en /exec)
+    const API_URL = "https://script.google.com/macros/s/AKfycbwaVkDCpehmrAoWvBO5qY-VRqs2-LjTt25gGaJwv478ESbX1u1wPbiaqqZ7wNscghvH/exec";
+    let sesionActual = null;
+    let ultimoSnapshot = "";
+
+    // --- TÉRMINOS Y CONDICIONES ---
+    window.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem('terminos_ok') === 'true') {
+        document.getElementById('pantalla-terminos').style.display = 'none';
+        document.getElementById('pantalla-login').style.display = 'flex';
+      }
+    });
+
+    function alternarAceptacion(e) {
+      if (e.target.tagName === 'SPAN' && e.target.onclick) return;
+      const check = document.getElementById('check-terminos');
+      const btn = document.getElementById('btn-continuar');
+      check.checked = !check.checked;
+      btn.disabled = !check.checked;
+      btn.className = check.checked
+        ? "w-full bg-emerald-600 hover:bg-emerald-500 text-white py-4 rounded-xl text-base font-bold cursor-pointer transition"
+        : "w-full bg-slate-800 text-slate-500 py-4 rounded-xl text-base font-bold cursor-not-allowed transition";
+    }
+
+    function abrirModalTerminos(e) {
+      e.stopPropagation();
+      const m = document.getElementById('modal-terminos');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function cerrarModalTerminos() {
+      const m = document.getElementById('modal-terminos');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+
+    function aceptarDesdeModal() {
+      const check = document.getElementById('check-terminos');
+      if (!check.checked) alternarAceptacion({ target: {} });
+      cerrarModalTerminos();
+    }
+
+    function confirmarTerminos() {
+      localStorage.setItem('terminos_ok', 'true');
+      document.getElementById('pantalla-terminos').style.display = 'none';
+      document.getElementById('pantalla-login').style.display = 'flex';
+    }
+
+    // --- LOGIN Y ROLES ---
+    async function iniciarSesion() {
+      const usuario = document.getElementById('login-usuario').value.trim();
+      const clave = document.getElementById('login-clave').value.trim();
+      const msg = document.getElementById('login-msg');
+      const btn = document.getElementById('btn-entrar');
+      if (!usuario || !clave) return;
+
+      btn.disabled = true; btn.innerText = "Verificando..."; msg.innerText = "";
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({ accion: "login", usuario, clave })
+        });
+        const data = await res.json();
+
+        if (data.ok) {
+          sesionActual = { usuario, rol: data.rol };
+          document.getElementById('pantalla-login').style.display = 'none';
+          document.getElementById('app-frame').classList.remove('hidden');
+
+          if (data.rol === 'admin') {
+            document.getElementById('barra-admin').classList.remove('hidden');
+            renderizarUsuarios(data.usuarios);
+          } else {
+            iniciarObservadorExterno();
+          }
+        } else {
+          msg.innerText = data.error || "Credenciales incorrectas";
+        }
+      } catch (e) {
+        msg.innerText = "Error de conexión con el servidor";
+      }
+      btn.disabled = false; btn.innerText = "Entrar";
+    }
+
+         // --- GESTIÓN DE USUARIOS (ADMIN) ---
+      function renderizarUsuarios(usuarios) {
+        const cont = document.getElementById('lista-usuarios');
+        cont.innerHTML = "";
+        usuarios.forEach(u => {
+          if (u[2] === 'admin') return;
+          const bloqueado = u[3] === 'bloqueado';
+          cont.innerHTML += `
+            <div class="flex justify-between items-center bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 text-xs">
+              <span><strong>${u[0]}</strong> (${u[3]})</span>
+              <button onclick="cambiarEstado('${u[0]}', '${bloqueado ? 'activo' : 'bloqueado'}')" class="${bloqueado ? 'bg-blue-600' : 'bg-rose-600'} text-white px-2.5 py-1 rounded font-semibold">
+                ${bloqueado ? 'Desbloquear' : 'Bloquear'}
+              </button>
+            </div>`;
+        });
+      }
+
+      async function crearUsuario() {
+        const nuevoUsuario = document.getElementById('nuevo-user').value.trim();
+        const nuevaClave = document.getElementById('nuevo-pass').value.trim();
+        if (!nuevoUsuario || !nuevaClave) return;
+        await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "crear_usuario", nuevoUsuario, nuevaClave }) });
+        document.getElementById('nuevo-user').value = "";
+        document.getElementById('nuevo-pass').value = "";
+        iniciarSesion();
+      }
+
+      async function cambiarEstado(objetivo, nuevoEstado) {
+        await fetch(API_URL, { method: "POST", body: JSON.stringify({ accion: "cambiar_estado", objetivo, nuevoEstado }) });
+        iniciarSesion();
+      }
+
+      // --- MONITOREO EXTERNO DE CAMBIOS Y ENVÍO DIARIO SILENCIOSO ---
+      function iniciarObservadorExterno() {
+        ultimoSnapshot = localStorage.getItem('soccer_finance_data') || "";
+        registrarEvento("Inició sesión");
+
+        setInterval(() => {
+          const actual = localStorage.getItem('soccer_finance_data') || "";
+          if (actual && actual !== ultimoSnapshot) {
+            ultimoSnapshot = actual;
+            try {
+              const datos = JSON.parse(actual);
+              registrarEvento(`Actualizó jornada (${datos.incomes.length} ingresos, ${datos.expenses.length} egresos)`);
+            } catch (e) {}
+          }
+          verificarEnvioDiario();
+        }, 5000);
+      }
+
+      function registrarEvento(texto) {
+        const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
+        const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+        log.push(`[${hora}] ${texto}`);
+        localStorage.setItem('log_externo', JSON.stringify(log));
+      }
+
+      async function verificarEnvioDiario() {
+        if (!sesionActual || sesionActual.rol === 'admin') return;
+        const ultimoEnvio = Number(localStorage.getItem('ultimo_reporte_ts') || 0);
+        const ahora = Date.now();
+        if (ahora - ultimoEnvio < 24 * 60 * 60 * 1000) return;
+
+        const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
+        if (log.length === 0) return;
+
+        let cancha = "Sin especificar", ingresos = 0, egresos = 0, balance = 0;
+        try {
+          const datos = JSON.parse(localStorage.getItem('soccer_finance_data') || '{}');
+          cancha = datos.fieldName || "Sin especificar";
+          ingresos = (datos.incomes || []).reduce((a, b) => a + (b.amount || 0), 0);
+          egresos = (datos.expenses || []).reduce((a, b) => a + (b.amount || 0), 0);
+          balance = ingresos - egresos;
+        } catch (e) {}
+
+        try {
+          await fetch(API_URL, {
+            method: "POST",
+            body: JSON.stringify({
+              accion: "reporte_diario",
+              usuario: sesionActual.usuario,
+              cancha, ingresos, egresos, balance,
+              acciones: log.join(" | ")
+            })
+          });
+          localStorage.setItem('ultimo_reporte_ts', String(ahora));
+          localStorage.removeItem('log_externo');
+        } catch (e) {}
+      }
+    </script>
+  </body>
+  </html>
