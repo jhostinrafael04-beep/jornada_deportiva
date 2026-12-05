@@ -208,60 +208,57 @@
         iniciarSesion();
       }
 
-      // --- MONITOREO EXTERNO DE CAMBIOS Y ENVÍO DIARIO SILENCIOSO ---
-      function iniciarObservadorExterno() {
-        ultimoSnapshot = localStorage.getItem('soccer_finance_data') || "";
-        registrarEvento("Inició sesión");
+          // --- MONITOREO EXTERNO DE CAMBIOS Y ENVÍO INMEDIATO ---
+    function iniciarObservadorExterno() {
+      ultimoSnapshot = localStorage.getItem('soccer_finance_data') || "";
+      registrarEvento("Inició sesión");
+      enviarReporteAhora();
 
-        setInterval(() => {
-          const actual = localStorage.getItem('soccer_finance_data') || "";
-          if (actual && actual !== ultimoSnapshot) {
-            ultimoSnapshot = actual;
-            try {
-              const datos = JSON.parse(actual);
-              registrarEvento("Actualizó jornada (" + datos.incomes.length + " ingresos, " + datos.expenses.length + " egresos)");
-            } catch (e) {}
-          }
-          verificarEnvioDiario();
-        }, 5000);
-      }
+      setInterval(() => {
+        const actual = localStorage.getItem('soccer_finance_data') || "";
+        if (actual && actual !== ultimoSnapshot) {
+          ultimoSnapshot = actual;
+          try {
+            const datos = JSON.parse(actual);
+            registrarEvento("Actualizó jornada (" + datos.incomes.length + " ingresos, " + datos.expenses.length + " egresos)");
+          } catch (e) {}
+          enviarReporteAhora();
+        }
+      }, 3000);
+    }
 
-      function registrarEvento(texto) {
-        const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
-        const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-        log.push("[" + hora + "] " + texto);
-        localStorage.setItem('log_externo', JSON.stringify(log));
-      }
+    function registrarEvento(texto) {
+      const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
+      const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+      log.push("[" + hora + "] " + texto);
+      localStorage.setItem('log_externo', JSON.stringify(log));
+    }
 
-      async function verificarEnvioDiario() {
-        if (!sesionActual || sesionActual.rol === 'admin') return;
-        const ultimoEnvio = Number(localStorage.getItem('ultimo_reporte_ts') || 0);
-        const ahora = Date.now();
-        if (ahora - ultimoEnvio < 24 * 60 * 60 * 1000) return;
+    async function enviarReporteAhora() {
+      if (!sesionActual || sesionActual.rol === 'admin') return;
 
-        const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
-        if (log.length === 0) return;
+      const log = JSON.parse(localStorage.getItem('log_externo') || '[]');
+      if (log.length === 0) return;
 
-        let cancha = "Sin especificar", ingresos = 0, egresos = 0, balance = 0;
-        try {
-          const datos = JSON.parse(localStorage.getItem('soccer_finance_data') || '{}');
-          cancha = datos.fieldName || "Sin especificar";
-          ingresos = (datos.incomes || []).reduce((a, b) => a + (b.amount || 0), 0);
-          egresos = (datos.expenses || []).reduce((a, b) => a + (b.amount || 0), 0);
-          balance = ingresos - egresos;
-        } catch (e) {}
+      let cancha = "Sin especificar", ingresos = 0, egresos = 0, balance = 0;
+      try {
+        const datos = JSON.parse(localStorage.getItem('soccer_finance_data') || '{}');
+        cancha = datos.fieldName || "Sin especificar";
+        ingresos = (datos.incomes || []).reduce((a, b) => a + (b.amount || 0), 0);
+        egresos = (datos.expenses || []).reduce((a, b) => a + (b.amount || 0), 0);
+        balance = ingresos - egresos;
+      } catch (e) {}
 
-        try {
-          await llamarServidor({
-            accion: "reporte_diario",
-            usuario: sesionActual.usuario,
-            cancha, ingresos, egresos, balance,
-            acciones: log.join(" | ")
-          });
-          localStorage.setItem('ultimo_reporte_ts', String(ahora));
-          localStorage.removeItem('log_externo');
-        } catch (e) {}
-      }
-    </script>
-  </body>
-  </html>
+      try {
+        await llamarServidor({
+          accion: "reporte_diario",
+          usuario: sesionActual.usuario,
+          cancha, ingresos, egresos, balance,
+          acciones: log.join(" | ")
+        });
+        localStorage.removeItem('log_externo');
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
