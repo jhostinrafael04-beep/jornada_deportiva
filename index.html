@@ -260,42 +260,105 @@
           }
         }, true);
       }
-
       async function generarYAbrirPDF() {
         try {
           const frame = document.getElementById('app-frame');
           const win = frame.contentWindow;
           const doc = win.document;
 
-          const original = doc.getElementById('receiptContent');
-          if (!original) {
-            alert("Abre primero el Reporte PDF para generarlo.");
+          // Obtener jsPDF desde html2pdf o window
+          const jsPDFConstructor = (win.jspdf && win.jspdf.jsPDF) || win.jsPDF;
+          if (!jsPDFConstructor) {
+            alert("Librería PDF aún cargando, intenta en un segundo.");
             return;
           }
 
-          const clon = original.cloneNode(true);
-          clon.style.position = "fixed";
-          clon.style.left = "-9999px";
-          clon.style.top = "0";
-          clon.style.width = "750px";
-          clon.style.background = "#ffffff";
-          clon.style.color = "#0f172a";
-          document.body.appendChild(clon);
+          const pdf = new jsPDFConstructor({ unit: 'pt', format: 'letter' });
+          const datos = JSON.parse(obtenerDatosApp() || '{}');
+          const fecha = datos.date || (doc.getElementById('sessionDate') || {}).value || 'Sin fecha';
+          const cancha = datos.fieldName || (doc.getElementById('fieldName') || {}).value || 'Cancha General';
+          const incomes = datos.incomes || [];
+          const expenses = datos.expenses || [];
 
-          const dateVal = (doc.getElementById('sessionDate') || {}).value || 'Fecha';
-          const filename = "Reporte_Jornada_" + dateVal + ".pdf";
+          const totalInc = incomes.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          const totalExp = expenses.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          const balance = totalInc - totalExp;
+          const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
 
-          const worker = win.html2pdf().set({
-            margin: 0.3,
-            filename: filename,
-            image: { type: 'jpeg', quality: 0.95 },
-            html2canvas: { scale: 2, useCORS: true, logging: false },
-            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
-          }).from(clon);
+          // Encabezado
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(16);
+          pdf.text("REPORTE FINANCIERO DE JORNADA", 40, 50);
 
-          const dataUri = await worker.outputPdf('datauristring');
-          document.body.removeChild(clon);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(10);
+          pdf.text("Fecha: " + fecha + "   |   Cancha: " + cancha, 40, 70);
+          pdf.line(40, 80, 570, 80);
 
+          // Resumen
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(11);
+          pdf.text("Total Ingresos: " + fmt(totalInc), 40, 102);
+          pdf.text("Total Egresos: " + fmt(totalExp), 220, 102);
+          pdf.text("Balance Neto: " + fmt(balance), 400, 102);
+          pdf.line(40, 114, 570, 114);
+
+          let y = 140;
+
+          // Sección Ingresos
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(12);
+          pdf.text("INGRESOS (RECAUDOS)", 40, y);
+          y += 18;
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(10);
+
+          if (incomes.length === 0) {
+            pdf.text("- Sin ingresos registrados", 50, y);
+            y += 16;
+          } else {
+            incomes.forEach(i => {
+              if (y > 700) { pdf.addPage(); y = 50; }
+              const linea = "• " + i.title + " (" + i.type + " - " + i.subtitle + ")";
+              pdf.text(linea.substring(0, 75), 50, y);
+              pdf.text(fmt(i.amount), 560, y, { align: "right" });
+              y += 16;
+            });
+          }
+
+          y += 14;
+          // Sección Egresos
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(12);
+          pdf.text("EGRESOS (GASTOS)", 40, y);
+          y += 18;
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(10);
+
+          if (expenses.length === 0) {
+            pdf.text("- Sin egresos registrados", 50, y);
+            y += 16;
+          } else {
+            expenses.forEach(e => {
+              if (y > 700) { pdf.addPage(); y = 50; }
+              const linea = "• " + e.category + " (" + e.details + ")";
+              pdf.text(linea.substring(0, 75), 50, y);
+              pdf.text(fmt(e.amount), 560, y, { align: "right" });
+              y += 16;
+            });
+          }
+
+          // Firmas al pie
+          y = Math.max(y + 50, 660);
+          if (y > 720) { pdf.addPage(); y = 100; }
+          pdf.line(60, y, 250, y);
+          pdf.line(340, y, 530, y);
+          pdf.setFontSize(9);
+          pdf.text("Firma Administrador / Organizador", 155, y + 14, { align: "center" });
+          pdf.text("Firma Encargado de Campo / Arbitraje", 435, y + 14, { align: "center" });
+
+          const filename = "Reporte_Jornada_" + fecha + ".pdf";
+          const dataUri = pdf.output('datauristring');
           const base64 = dataUri.split(',')[1];
           await guardarYCompartirArchivo(filename, base64);
         } catch (err) {
@@ -303,6 +366,7 @@
         }
       }
 
+      
       async function guardarYCompartirArchivo(filename, base64Data) {
         try {
           const cap = window.Capacitor;
