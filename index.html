@@ -87,17 +87,13 @@
     let sesionActual = null;
     let ultimoSnapshot = "";
 
-    // Función auxiliar optimizada para Google Apps Script en Android
-    async function llamarServidor(payload) {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return await res.json();
-    }
+         // Función auxiliar optimizada para Google Apps Script en Android
+      async function llamarServidor(payload) {
+        const params = new URLSearchParams(payload).toString();
+        const res = await fetch(API_URL + "?" + params);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.json();
+      }
 
     // --- TÉRMINOS Y CONDICIONES ---
     window.addEventListener('DOMContentLoaded', () => {
