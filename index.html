@@ -246,52 +246,10 @@
           };
         }
 
-       // 2. Función universal para generar PDF desde el contenedor principal
-        const generarYAbrirPDF = async () => {
-          try {
-            const original = doc.getElementById('receiptContent');
-            if (!original) {
-              alert("Abre primero el Reporte PDF para generarlo.");
-              return;
-            }
-
-            // Clonamos el recibo en la ventana principal para evitar bloqueos del iframe
-            const clon = original.cloneNode(true);
-            clon.style.position = "fixed";
-            clon.style.left = "-9999px";
-            clon.style.top = "0";
-            clon.style.width = "750px";
-            clon.style.background = "#ffffff";
-            clon.style.color = "#0f172a";
-            document.body.appendChild(clon);
-
-            const dateVal = (doc.getElementById('sessionDate') || {}).value || 'Fecha';
-            const filename = "Reporte_Jornada_" + dateVal + ".pdf";
-
-            const worker = win.html2pdf().set({
-              margin: 0.3,
-              filename: filename,
-              image: { type: 'jpeg', quality: 0.95 },
-              html2canvas: { scale: 2, useCORS: true, logging: false },
-              jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
-            }).from(clon);
-
-            const dataUri = await worker.outputPdf('datauristring');
-            document.body.removeChild(clon);
-
-            const base64 = dataUri.split(',')[1];
-            await guardarYCompartirArchivo(filename, base64);
-          } catch (err) {
-            alert("Error al generar PDF: " + err.message);
-          }
-        };
-
-        // Sobrescribir funciones globales del iframe
         win.downloadPDF = generarYAbrirPDF;
         win.print = generarYAbrirPDF;
 
-        // 3. Capturar clics directos en los botones "Descargar PDF" e "Imprimir"
-        doc.addEventListener('click', function(e) {
+        win.document.addEventListener('click', function(e) {
           const btn = e.target.closest('button');
           if (!btn) return;
           const texto = btn.innerText || "";
@@ -301,6 +259,48 @@
             generarYAbrirPDF();
           }
         }, true);
+      }
+
+      async function generarYAbrirPDF() {
+        try {
+          const frame = document.getElementById('app-frame');
+          const win = frame.contentWindow;
+          const doc = win.document;
+
+          const original = doc.getElementById('receiptContent');
+          if (!original) {
+            alert("Abre primero el Reporte PDF para generarlo.");
+            return;
+          }
+
+          const clon = original.cloneNode(true);
+          clon.style.position = "fixed";
+          clon.style.left = "-9999px";
+          clon.style.top = "0";
+          clon.style.width = "750px";
+          clon.style.background = "#ffffff";
+          clon.style.color = "#0f172a";
+          document.body.appendChild(clon);
+
+          const dateVal = (doc.getElementById('sessionDate') || {}).value || 'Fecha';
+          const filename = "Reporte_Jornada_" + dateVal + ".pdf";
+
+          const worker = win.html2pdf().set({
+            margin: 0.3,
+            filename: filename,
+            image: { type: 'jpeg', quality: 0.95 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+          }).from(clon);
+
+          const dataUri = await worker.outputPdf('datauristring');
+          document.body.removeChild(clon);
+
+          const base64 = dataUri.split(',')[1];
+          await guardarYCompartirArchivo(filename, base64);
+        } catch (err) {
+          alert("Error al generar PDF: " + err.message);
+        }
       }
 
       async function guardarYCompartirArchivo(filename, base64Data) {
@@ -323,6 +323,7 @@
           alert("No se pudo abrir el menú de archivo: " + e.message);
         }
       }
+
       // --- MONITOREO EXTERNO DETALLADO Y ENVÍO INMEDIATO ---
       function obtenerDatosApp() {
         try {
