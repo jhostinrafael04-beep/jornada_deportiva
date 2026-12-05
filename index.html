@@ -267,7 +267,7 @@
           const win = frame.contentWindow;
           const doc = win.document;
 
-          const jsPDFConstructor = (win.jspdf && win.jspdf.jsPDF) || win.jsPDF;
+          const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) || (win.jspdf && win.jspdf.jsPDF) || win.jsPDF;
           if (!jsPDFConstructor) {
             alert("Librería PDF aún cargando, intenta en un segundo.");
             return;
