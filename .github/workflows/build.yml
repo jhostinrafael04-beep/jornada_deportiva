@@ -1,9 +1,12 @@
-name: Compilar APK Finanzas Jornada
+name: Compilar APK Firmada (Actualizable)
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -12,6 +15,17 @@ jobs:
     steps:
       - name: Descargar código del repositorio
         uses: actions/checkout@v4
+
+      - name: Generar o verificar llave de firma fija (Keystore)
+        run: |
+          if [ ! -f finanzas.keystore ]; then
+            keytool -genkey -v -keystore finanzas.keystore -alias finanzas_key -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=FinanzasJornada, OU=Deportes, O=App, L=Barranquilla, S=Atlantico, C=CO"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@https://github.com"
+            git add finanzas.keystore
+            git commit -m "Guardar llave de firma fija [skip ci]"
+            git push
+          fi
 
       - name: Preparar carpeta web sin alterar el HTML original
         run: |
@@ -33,7 +47,7 @@ jobs:
       - name: Inicializar Capacitor y proyecto Android
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
           npx cap init "Finanzas Jornada" "com.finanzas.jornada" --web-dir=www
           node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("capacitor.config.json")); c.plugins={CapacitorHttp:{enabled:true}}; fs.writeFileSync("capacitor.config.json", JSON.stringify(c,null,2));'
           npx cap add android
@@ -47,17 +61,21 @@ jobs:
           }
           EOF
 
-      - name: Compilar APK con Gradle
+      - name: Compilar y firmar APK con Keystore fija
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
+          cd ..
+          BUILD_TOOLS=$(find $ANDROID_HOME/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          $BUILD_TOOLS/zipalign -v 4 android/app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks finanzas.keystore --ks-pass pass:123456 --key-pass pass:123456 --out Finanzas-Jornada.apk app-aligned.apk
 
-      - name: Publicar APK en Releases
+      - name: Publicar APK firmada en Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0-${{ github.run_number }}
           name: Finanzas Jornada APK v1.0.${{ github.run_number }}
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: Finanzas-Jornada.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
