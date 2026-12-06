@@ -46,17 +46,17 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Inicializar Capacitor y proyecto Android
+            - name: Inicializar Capacitor y proyecto Android
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6
-          npx cap init "GRC_koru" "com.finanzas.jornada" --web-dir=www
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/assets@3
+          npx cap init "Finanzas Jornada" "com.finanzas.jornada" --web-dir=www
           node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("capacitor.config.json")); c.plugins={CapacitorHttp:{enabled:true}}; fs.writeFileSync("capacitor.config.json", JSON.stringify(c,null,2));'
           npx cap add android
-           if [ -f logo.png ]; then
+          if [ -f logo.png ]; then
             mkdir -p assets
             cp logo.png assets/icon.png
-            npx capacitor-assets generate --android --iconBackgroundColor '#0284c7'
+            npx --package=@capacitor/assets@3 capacitor-assets generate --android --iconBackgroundColor '#0284c7'
           fi
           npx cap sync android
 
