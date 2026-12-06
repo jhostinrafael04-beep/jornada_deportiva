@@ -27,7 +27,7 @@ jobs:
             git push
           fi
 
-      - name: Preparar carpeta web sin alterar el HTML original
+            - name: Preparar carpeta web sin alterar el HTML original
         run: |
           mkdir -p www
           cp index.html www/index.html
@@ -35,6 +35,8 @@ jobs:
           cp logo.png www/logo.png || true
           npm install jspdf@2.5.1
           cp node_modules/jspdf/dist/jspdf.umd.min.js www/jspdf.min.js
+          curl -sL https://tailwindcss.com -o www/tailwind.min.js
+
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
