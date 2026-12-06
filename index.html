@@ -837,7 +837,11 @@
           pdf.setTextColor(52, 211, 153);
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(10);
-          pdf.text((esIngreso ? "RECIBO DE INGRESO" : "COMPROBANTE DE EGRESO") + "  N° " + String(item.id || Date.now()).slice(-6), textoX, 68, { align: alineacion });
+          const listaRef2 = esIngreso ? (datosJornada.incomes || []) : (datosJornada.expenses || []);
+          const pos2 = listaRef2.findIndex(x => x.id === item.id);
+          const num2 = String(pos2 >= 0 ? pos2 + 1 : 1).padStart(4, '0');
+          pdf.text((esIngreso ? "RECIBO DE INGRESO" : "COMPROBANTE DE EGRESO") + "  N° " + num2, textoX, 68, { align: alineacion });
+
 
           pdf.setTextColor(148, 163, 184);
           pdf.setFont("helvetica", "normal");
