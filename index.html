@@ -2,105 +2,139 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Control de Finanzas - Jornada</title>
-  <script src="tailwind.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="jspdf.min.js"></script>
-</head>
-<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col font-sans">
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; background-color: #f8fafc; color: #0f172a; overflow: hidden; display: flex; flex-direction: column; }
+    .hidden { display: none !important; }
+    .flex { display: flex !important; }
 
-  <!-- 1. PANTALLA MINIMALISTA DE TÉRMINOS Y CONDICIONES -->
-  <div id="pantalla-terminos" class="fixed inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 z-50">
-    <div class="w-full max-w-xs space-y-4">
-      <button type="button" onclick="alternarAceptacion(event)" class="w-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 px-4 py-4 rounded-xl text-sm font-medium flex items-center justify-center gap-3 transition">
-        <input type="checkbox" id="check-terminos" class="w-5 h-5 accent-emerald-600 pointer-events-none rounded">
-        <span>Aceptar <span onclick="abrirModalTerminos(event)" class="text-emerald-400 underline font-bold">Términos y Condiciones</span></span>
+    /* Pantallas de Inicio (Términos y Login) */
+    .pantalla-centro { position: fixed; inset: 0; background-color: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
+    .caja-blanca { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 340px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08); }
+    
+    .btn-terminos-box { width: 100%; background: #ffffff; border: 1px solid #cbd5e1; color: #1e293b; padding: 16px; border-radius: 12px; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+    .btn-terminos-box input[type="checkbox"] { width: 18px; height: 18px; accent-color: #0284c7; pointer-events: none; }
+    .enlace-celeste { color: #0284c7; text-decoration: underline; font-weight: 700; }
+
+    .btn-continuar-off { width: 100%; background: #e2e8f0; color: #94a3b8; border: none; padding: 15px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: not-allowed; }
+    .btn-continuar-on { width: 100%; background: #0284c7; color: #ffffff; border: none; padding: 15px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25); }
+
+    /* Modal Legal */
+    .modal-fondo { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60; }
+    .modal-caja { background: #ffffff; border-radius: 16px; max-width: 380px; width: 100%; padding: 22px; box-shadow: 0 20px 35px rgba(0,0,0,0.2); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px; }
+    .modal-texto { font-size: 12.5px; color: #475569; line-height: 1.55; max-height: 240px; overflow-y: auto; }
+    .modal-texto p { margin-bottom: 10px; }
+
+    /* Login */
+    .logo-login { width: 84px; height: 84px; object-fit: contain; border-radius: 16px; display: block; margin: 0 auto 12px auto; }
+    .input-login { width: 100%; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 12px; padding: 13px 14px; font-size: 14px; color: #0f172a; margin-bottom: 12px; outline: none; }
+    .input-login:focus { border-color: #0284c7; background: #ffffff; }
+    .btn-entrar { width: 100%; background: #0284c7; color: #ffffff; border: none; padding: 13px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+    /* Barra Superior y Panel Admin */
+    #barra-superior { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; z-index: 30; flex-shrink: 0; }
+    #etiqueta-usuario { color: #0284c7; font-weight: 700; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .btn-mini { border: none; padding: 7px 11px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-admin { background: #d97706; color: #ffffff; }
+    .btn-salir { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    #panel-admin { background: #ffffff; border-bottom: 1px solid #cbd5e1; padding: 14px; z-index: 30; flex-shrink: 0; max-height: 55vh; overflow-y: auto; }
+    .admin-grid { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+    .admin-row { display: flex; gap: 6px; }
+    .input-admin { flex: 1; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #0f172a; min-width: 0; }
+
+    /* Contenedor Iframe a Pantalla Completa */
+    #app-frame { flex: 1; width: 100%; height: 100%; border: 0; display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. PANTALLA DE TÉRMINOS Y CONDICIONES -->
+  <div id="pantalla-terminos" class="pantalla-centro">
+    <div style="width: 100%; max-width: 310px;">
+      <button type="button" onclick="alternarAceptacion(event)" class="btn-terminos-box">
+        <input type="checkbox" id="check-terminos">
+        <span>Aceptar <span onclick="abrirModalTerminos(event)" class="enlace-celeste">Términos y Condiciones</span></span>
       </button>
-      <button type="button" id="btn-continuar" disabled onclick="confirmarTerminos()" class="w-full bg-slate-800 text-slate-500 py-4 rounded-xl text-base font-bold cursor-not-allowed transition">
+      <button type="button" id="btn-continuar" disabled onclick="confirmarTerminos()" class="btn-continuar-off">
         Continuar
       </button>
     </div>
   </div>
 
-  <!-- MODAL CON EL TEXTO LEGAL COMPLETO -->
-  <div id="modal-terminos" onclick="cerrarModalTerminos()" class="fixed inset-0 bg-black/85 hidden items-center justify-center p-4 z-[60]">
-    <div onclick="event.stopPropagation()" class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
-        <h3 class="font-bold text-lg text-white">Términos y Condiciones</h3>
-        <button onclick="cerrarModalTerminos()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+  <!-- MODAL LEGAL -->
+  <div id="modal-terminos" onclick="cerrarModalTerminos()" class="modal-fondo">
+    <div onclick="event.stopPropagation()" class="modal-caja">
+      <div class="modal-header">
+        <h3 style="font-size:16px; font-weight:700; color:#0f172a;">Términos y Condiciones</h3>
+        <button onclick="cerrarModalTerminos()" style="background:none; border:none; font-size:22px; color:#64748b; cursor:pointer;">&times;</button>
       </div>
-      <div class="text-xs text-slate-300 space-y-3 max-h-64 overflow-y-auto leading-relaxed">
+      <div class="modal-texto">
         <p><strong>1. Aceptación:</strong> Al continuar, usted acepta de forma libre y expresa estos términos de uso.</p>
         <p><strong>2. Registro de Actividad y Auditoría:</strong> Para fines de control operativo y contable, la aplicación registra las operaciones realizadas dentro de esta plataforma y envía un informe detallado al administrador del sistema.</p>
         <p><strong>3. Alcance:</strong> La aplicación no accede a archivos personales, mensajes, contactos ni datos externos del teléfono.</p>
       </div>
-      <div class="flex gap-2 pt-2">
-        <button onclick="aceptarDesdeModal()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-lg text-sm font-bold">Aceptar y cerrar</button>
-        <button onclick="cerrarModalTerminos()" class="bg-slate-800 text-slate-300 px-4 py-2.5 rounded-lg text-sm">Cerrar</button>
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <button onclick="aceptarDesdeModal()" class="btn-entrar" style="flex:1; padding:10px; font-size:13px;">Aceptar y cerrar</button>
+        <button onclick="cerrarModalTerminos()" style="background:#e2e8f0; color:#334155; border:none; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;">Cerrar</button>
       </div>
     </div>
   </div>
 
   <!-- 2. PANTALLA DE LOGIN -->
-  <div id="pantalla-login" class="fixed inset-0 bg-slate-950 hidden flex-col items-center justify-center p-6 z-40">
-    <div class="bg-slate-900 border border-slate-800 p-7 rounded-2xl w-full max-w-sm shadow-2xl space-y-5">
-      <div class="text-center space-y-1">
-        <img src="logo.png" alt="Logo" class="w-20 h-20 mx-auto object-contain rounded-2xl mb-2">
-        <h2 class="text-xl font-bold text-white">Acceso al Sistema</h2>
-        <p class="text-xs text-slate-400">Ingresa usuario y contraseña</p>
-      </div>
-      <div class="space-y-3">
-        <input type="text" id="login-usuario" placeholder="Usuario" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
-        <input type="password" id="login-clave" placeholder="Contraseña" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
-        <button id="btn-entrar" onclick="iniciarSesion()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm transition">
-          Entrar
-        </button>
-      </div>
-      <p id="login-msg" class="text-rose-400 text-xs text-center min-h-[16px]"></p>
+  <div id="pantalla-login" class="pantalla-centro hidden" style="z-index: 40;">
+    <div class="caja-blanca">
+      <img src="logo.png" alt="Logo" class="logo-login">
+      <h2 style="text-align:center; font-size:19px; font-weight:700; color:#0f172a; margin-bottom:4px;">Acceso al Sistema</h2>
+      <p style="text-align:center; font-size:12px; color:#64748b; margin-bottom:18px;">Ingresa usuario y contraseña</p>
+      <input type="text" id="login-usuario" placeholder="Usuario" class="input-login">
+      <input type="password" id="login-clave" placeholder="Contraseña" class="input-login">
+      <button id="btn-entrar" onclick="iniciarSesion()" class="btn-entrar">Entrar</button>
+      <p id="login-msg" style="color:#dc2626; font-size:12px; text-align:center; margin-top:10px; min-height:16px;"></p>
     </div>
   </div>
 
-  <!-- 3. BARRA SUPERIOR (CON BOTÓN CERRAR SESIÓN Y GESTIÓN DE USUARIOS) -->
-  <div id="barra-superior" class="hidden bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex justify-between items-center text-xs z-30">
-    <span id="etiqueta-usuario" class="text-emerald-400 font-bold truncate max-w-[140px]"></span>
-    <div class="flex items-center gap-2">
-      <button id="btn-abrir-admin" onclick="document.getElementById('panel-admin').classList.toggle('hidden')" class="hidden bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-semibold">
-        <i class="fa-solid fa-users-gear mr-1"></i> Usuarios
+  <!-- 3. BARRA SUPERIOR -->
+  <div id="barra-superior" class="hidden">
+    <span id="etiqueta-usuario"></span>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button id="btn-abrir-admin" onclick="document.getElementById('panel-admin').classList.toggle('hidden')" class="btn-mini btn-admin hidden">
+        Usuarios
       </button>
-      <button onclick="cerrarSesion()" class="bg-rose-900/60 hover:bg-rose-800 text-rose-200 border border-rose-700/50 px-3 py-1.5 rounded-lg font-semibold">
-        <i class="fa-solid fa-right-from-bracket mr-1"></i> Cerrar sesión
+      <button onclick="cerrarSesion()" class="btn-mini btn-salir">
+        Cerrar sesión
       </button>
     </div>
   </div>
 
   <!-- PANEL DE ADMINISTRADOR -->
-  <div id="panel-admin" class="hidden bg-slate-900 border-b border-slate-700 p-4 space-y-3 z-30">
-    <div class="flex gap-2 max-w-md mx-auto">
-      <input type="text" id="nuevo-user" placeholder="Nuevo usuario" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
-      <input type="text" id="nuevo-pass" placeholder="Clave" class="w-28 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
-      <button onclick="crearUsuario()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">+ Crear</button>
-    </div>
-    <div id="lista-usuarios" class="max-w-md mx-auto space-y-1.5 max-h-40 overflow-y-auto"></div>
-      <hr class="border-slate-800 my-2">
-    <div class="max-w-md mx-auto space-y-2">
-      <p class="text-xs font-bold text-amber-400">Personalización de Entidad / Torneo (Marca Blanca)</p>
-      <div class="grid grid-cols-2 gap-2">
-        <input type="text" id="ent-nombre" placeholder="Nombre Liga / Torneo" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
-        <input type="text" id="ent-info" placeholder="NIT / Tel / Ciudad" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+  <div id="panel-admin" class="hidden">
+    <div class="admin-grid">
+      <div class="admin-row">
+        <input type="text" id="nuevo-user" placeholder="Nuevo usuario" class="input-admin">
+        <input type="text" id="nuevo-pass" placeholder="Clave" class="input-admin" style="max-width:95px;">
+        <button onclick="crearUsuario()" class="btn-mini" style="background:#16a34a; color:#fff;">+ Crear</button>
       </div>
-      <div class="flex items-center gap-2">
-        <input type="file" id="ent-logo-file" accept="image/*" onchange="procesarLogoEntidad(event)" class="text-xs text-slate-400 flex-1">
-        <button type="button" onclick="guardarEntidad()" id="btn-guardar-ent" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-2 rounded-lg text-xs font-bold">
-          Guardar Marca
-        </button>
+      <div id="lista-usuarios" style="display:flex; flex-direction:column; gap:5px; max-height:120px; overflow-y:auto;"></div>
+      <hr style="border:0; border-top:1px solid #e2e8f0; margin:4px 0;">
+      <p style="font-size:11px; font-weight:700; color:#d97706;">Personalización de Entidad / Torneo (Marca Blanca)</p>
+      <div class="admin-row">
+        <input type="text" id="ent-nombre" placeholder="Nombre Liga / Torneo" class="input-admin">
+        <input type="text" id="ent-info" placeholder="NIT / Tel / Ciudad" class="input-admin">
+      </div>
+      <div class="admin-row" style="align-items:center;">
+        <input type="file" id="ent-logo-file" accept="image/*" onchange="procesarLogoEntidad(event)" style="font-size:11px; color:#475569; flex:1;">
+        <button type="button" onclick="guardarEntidad()" id="btn-guardar-ent" class="btn-mini btn-admin">Guardar Marca</button>
       </div>
     </div>
-
   </div>
 
   <!-- 4. TU ARCHIVO HTML ORIGINAL INTACTO EN PANTALLA COMPLETA -->
-  <iframe id="app-frame" src="app_original.html" onload="parchearDescargasEnIframe()" class="hidden flex-1 w-full h-full border-0"></iframe>
+  <iframe id="app-frame" src="app_original.html" onload="parchearDescargasEnIframe()" class="hidden"></iframe>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycby1clghVd9b2yukWAXCsXZH8YCV3Il_vzrUH2Ms7Aqgcxf43mgiiSEoNTS_6qfit09o/exec";
@@ -129,10 +163,9 @@
       const btn = document.getElementById('btn-continuar');
       check.checked = !check.checked;
       btn.disabled = !check.checked;
-      btn.className = check.checked
-        ? "w-full bg-emerald-600 hover:bg-emerald-500 text-white py-4 rounded-xl text-base font-bold cursor-pointer transition"
-        : "w-full bg-slate-800 text-slate-500 py-4 rounded-xl text-base font-bold cursor-not-allowed transition";
+      btn.className = check.checked ? "btn-continuar-on" : "btn-continuar-off";
     }
+
 
     function abrirModalTerminos(e) {
       e.stopPropagation();
