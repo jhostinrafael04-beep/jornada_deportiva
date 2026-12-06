@@ -580,7 +580,7 @@
           alert("Error al generar recibo: " + err.message);
         }
       }
-          // --- PERSONALIZACIÓN DE ENTIDAD (MARCA BLANCA PARA TORNEOS) ---
+               // --- PERSONALIZACIÓN DE ENTIDAD (MARCA BLANCA EN REPORTE GENERAL Y RECIBOS) ---
       let entidadActual = JSON.parse(localStorage.getItem('entidad_marca') || '{"nombre":"Finanzas Jornada","info":"","logo":""}');
 
       function aplicarMarcaEnPantalla() {
@@ -594,21 +594,29 @@
         }
       }
 
+      // Convierte y comprime el logo en JPEG ligero (< 5 KB) para que Google Sheets lo guarde completo
       function procesarLogoEntidad(e) {
         const file = e.target.files[0];
         if (!file) return;
+        const btn = document.getElementById('btn-guardar-ent');
+        if (btn) { btn.disabled = true; btn.innerText = "Cargando logo..."; }
+
         const reader = new FileReader();
         reader.onload = function(ev) {
           const img = new Image();
           img.onload = function() {
             const canvas = document.createElement('canvas');
-            const max = 140;
+            const max = 100;
             const scale = Math.min(max / img.width, max / img.height, 1);
-            canvas.width = img.width * scale;
-            canvas.height = img.height * scale;
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext('2d');
+            ctx.fillStyle = "#0f172a"; // Fondo oscuro limpio para logos PNG transparentes
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            entidadActual.logo = canvas.toDataURL('image/png', 0.85);
+            entidadActual.logo = canvas.toDataURL('image/jpeg', 0.75);
+            localStorage.setItem('entidad_marca', JSON.stringify(entidadActual));
+            if (btn) { btn.disabled = false; btn.innerText = "Guardar Marca"; }
           };
           img.src = ev.target.result;
         };
@@ -635,7 +643,7 @@
             })
           });
           aplicarMarcaEnPantalla();
-          alert("Marca y logo de la entidad guardados correctamente.");
+          alert("Marca y logo guardados (" + (entidadActual.logo ? "con logo" : "sin logo") + ").");
         } catch (err) {
           alert("Error al guardar: " + err.message);
         }
@@ -659,11 +667,139 @@
         }
       };
 
-      const _reciboOrig = generarReciboIndividualPDF;
+      // 1. REPORTE GENERAL PDF CON LOGO, NOMBRE E INFO DE LA ENTIDAD
+      generarYAbrirPDF = async function() {
+        try {
+          const frame = document.getElementById('app-frame');
+          const win = frame.contentWindow;
+          const doc = win.document;
+
+          const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+          if (!jsPDFConstructor) {
+            alert("Librería PDF aún cargando, intenta en un segundo.");
+            return;
+          }
+
+          const pdf = new jsPDFConstructor({ unit: 'pt', format: 'letter' });
+          const datos = JSON.parse(obtenerDatosApp() || '{}');
+          const fecha = datos.date || (doc.getElementById('sessionDate') || {}).value || 'Sin fecha';
+          const cancha = datos.fieldName || (doc.getElementById('fieldName') || {}).value || 'Cancha General';
+          const incomes = datos.incomes || [];
+          const expenses = datos.expenses || [];
+
+          const totalInc = incomes.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          const totalExp = expenses.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+          const balance = totalInc - totalExp;
+          const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
+
+          // Encabezado oscuro con Logo y Entidad
+          pdf.setFillColor(15, 23, 42);
+          pdf.rect(0, 0, 612, 95, 'F');
+
+          let inicioTextoX = 40;
+          if (entidadActual.logo && entidadActual.logo.startsWith("data:image")) {
+            try {
+              const formatoImg = entidadActual.logo.includes("image/png") ? "PNG" : "JPEG";
+              pdf.addImage(entidadActual.logo, formatoImg, 40, 18, 58, 58);
+              inicioTextoX = 112;
+            } catch (e) {}
+          }
+
+          pdf.setTextColor(255, 255, 255);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(15);
+          pdf.text(String(entidadActual.nombre || "REPORTE FINANCIERO DE JORNADA").toUpperCase(), inicioTextoX, 38);
+
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(9);
+          pdf.setTextColor(203, 213, 225);
+          if (entidadActual.info) {
+            pdf.text(String(entidadActual.info), inicioTextoX, 53);
+          }
+
+          pdf.setTextColor(52, 211, 153);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(10);
+          pdf.text("BALANCE GENERAL  •  Fecha: " + fecha + "  |  Cancha: " + cancha, inicioTextoX, 72);
+
+          // Resumen financiero
+          pdf.setTextColor(30, 41, 59);
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(11);
+          pdf.text("Total Ingresos: " + fmt(totalInc), 40, 120);
+          pdf.text("Total Egresos: " + fmt(totalExp), 225, 120);
+          pdf.text("Balance Neto: " + fmt(balance), 410, 120);
+          pdf.setDrawColor(203, 213, 225);
+          pdf.line(40, 132, 572, 132);
+
+          let y = 155;
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(12);
+          pdf.text("INGRESOS (RECAUDOS)", 40, y);
+          y += 18;
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(10);
+
+          if (incomes.length === 0) {
+            pdf.text("- Sin ingresos registrados", 50, y);
+            y += 16;
+          } else {
+            incomes.forEach(i => {
+              if (y > 700) { pdf.addPage(); y = 50; }
+              const linea = "• " + i.title + " (" + i.type + " - " + i.subtitle + ")";
+              pdf.text(linea.substring(0, 75), 50, y);
+              pdf.text(fmt(i.amount), 565, y, { align: "right" });
+              y += 16;
+            });
+          }
+
+          y += 14;
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(12);
+          pdf.text("EGRESOS (GASTOS)", 40, y);
+          y += 18;
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(10);
+
+          if (expenses.length === 0) {
+            pdf.text("- Sin egresos registrados", 50, y);
+            y += 16;
+          } else {
+            expenses.forEach(e => {
+              if (y > 700) { pdf.addPage(); y = 50; }
+              const linea = "• " + e.category + " (" + e.details + ")";
+              pdf.text(linea.substring(0, 75), 50, y);
+              pdf.text(fmt(e.amount), 565, y, { align: "right" });
+              y += 16;
+            });
+          }
+
+          y = Math.max(y + 50, 660);
+          if (y > 720) { pdf.addPage(); y = 100; }
+          pdf.setDrawColor(148, 163, 184);
+          pdf.line(60, y, 250, y);
+          pdf.line(340, y, 530, y);
+          pdf.setFontSize(9);
+          pdf.text("Firma Administrador (" + (entidadActual.nombre || "Organizador") + ")", 155, y + 14, { align: "center" });
+          pdf.text("Firma Encargado de Campo / Arbitraje", 435, y + 14, { align: "center" });
+
+          const filename = "Reporte_Jornada_" + fecha + ".pdf";
+          const dataUri = pdf.output('datauristring');
+          const base64 = dataUri.split(',')[1];
+          await guardarYCompartirArchivo(filename, base64);
+        } catch (err) {
+          alert("Error al generar PDF: " + err.message);
+        }
+      };
+
+            // 2. RECIBO INDIVIDUAL PDF CON LOGO, NOMBRE E INFO DE LA ENTIDAD
       generarReciboIndividualPDF = async function(tipo, item, datosJornada) {
         try {
           const jsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-          if (!jsPDFConstructor) return _reciboOrig(tipo, item, datosJornada);
+          if (!jsPDFConstructor) {
+            alert("Librería PDF aún cargando, intenta en un segundo.");
+            return;
+          }
 
           const pdf = new jsPDFConstructor({ unit: 'pt', format: [360, 520] });
           const fecha = datosJornada.date || new Date().toISOString().split('T')[0];
@@ -678,7 +814,8 @@
           let alineacion = "center";
           if (entidadActual.logo && entidadActual.logo.startsWith("data:image")) {
             try {
-              pdf.addImage(entidadActual.logo, 'PNG', 20, 18, 55, 55);
+              const formatoImg = entidadActual.logo.includes("image/png") ? "PNG" : "JPEG";
+              pdf.addImage(entidadActual.logo, formatoImg, 20, 22, 55, 55);
               textoX = 88;
               alineacion = "left";
             } catch (e) {}
@@ -687,13 +824,13 @@
           pdf.setTextColor(255, 255, 255);
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(13);
-          pdf.text(String(entidadActual.nombre || "TORNEO DEPORTIVO").toUpperCase().substring(0, 28), textoX, 34, { align: alineacion });
+          pdf.text(String(entidadActual.nombre || "TORNEO DEPORTIVO").toUpperCase().substring(0, 26), textoX, 34, { align: alineacion });
 
           pdf.setFont("helvetica", "normal");
           pdf.setFontSize(8);
           pdf.setTextColor(203, 213, 225);
           if (entidadActual.info) {
-            pdf.text(String(entidadActual.info).substring(0, 42), textoX, 48, { align: alineacion });
+            pdf.text(String(entidadActual.info).substring(0, 40), textoX, 48, { align: alineacion });
           }
 
           pdf.setTextColor(52, 211, 153);
