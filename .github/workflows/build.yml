@@ -32,6 +32,7 @@ jobs:
           mkdir -p www
           cp index.html www/index.html
           cp html_de_jornada_*.html www/app_original.html
+          cp logo.png www/logo.png || true
           npm install jspdf@2.5.1
           cp node_modules/jspdf/dist/jspdf.umd.min.js www/jspdf.min.js
 
