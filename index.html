@@ -899,5 +899,29 @@
         }
       };
     </script>
+    <!-- FILTRO AUTOMÁTICO DE COLORES (INICIO BLANCO + PDF AZUL CELESTE) -->
+  <style>
+    #pantalla-terminos, #pantalla-login { background-color: #f8fafc !important; color: #0f172a !important; }
+    #pantalla-login > div, #modal-terminos > div { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    #pantalla-login h2, #modal-terminos h3 { color: #0f172a !important; }
+    #pantalla-login p, #modal-terminos div { color: #475569 !important; }
+    #pantalla-login input { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+    #pantalla-terminos button:first-child { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #1e293b !important; }
+    #btn-entrar { background-color: #0284c7 !important; color: #ffffff !important; }
+  </style>
+  <script>
+    // Intercepta el color oscuro (15, 23, 42) en jsPDF y lo convierte a Azul Celeste (2, 132, 199)
+    setInterval(() => {
+      const lib = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+      if (lib && lib.API && !lib.API._celesteAplicado) {
+        const origFill = lib.API.setFillColor;
+        lib.API.setFillColor = function(r, g, b) {
+          if (r === 15 && g === 23 && b === 42) return origFill.call(this, 2, 132, 199);
+          return origFill.apply(this, arguments);
+        };
+        lib.API._celesteAplicado = true;
+      }
+    }, 500);
+  </script>
   </body>
   </html>
