@@ -45,8 +45,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-
-            - name: Inicializar Capacitor y proyecto Android
+          
+      - name: Inicializar Capacitor y proyecto Android
         run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/share@6 @capacitor/assets@3
