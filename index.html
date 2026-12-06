@@ -955,13 +955,41 @@
       if (!frame || !frame.contentWindow || !frame.contentWindow.document || !frame.contentWindow.document.body) return;
       const doc = frame.contentWindow.document;
 
-      // Inyectar Tailwind local si no cargó por red/datos
-      if (!frame.contentWindow.tailwind && !doc.getElementById('tw-local')) {
-        const s = doc.createElement('script');
-        s.id = 'tw-local';
-        s.src = 'tailwind.js';
-        doc.head.appendChild(s);
+            // Si el celular no cargó Tailwind por red/datos o tiene WebView antiguo, activa respaldo CSS puro
+      if (!frame.contentWindow.tailwind && !doc.getElementById('css-universal-blindado')) {
+        const st = doc.createElement('style');
+        st.id = 'css-universal-blindado';
+        st.textContent = `
+          * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+          header { background-color: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 14px 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+          header > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+          header h1 { font-size: 18px; font-weight: 800; margin: 0; }
+          header p { font-size: 12px; margin: 2px 0 0 0; }
+          header .bg-pitch-600 { background-color: #16a34a; color: #ffffff !important; padding: 10px; border-radius: 12px; display: inline-flex; }
+          header button { border: none; padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #ffffff !important; display: inline-flex; align-items: center; gap: 6px; }
+          header button[onclick*="exportToExcel"] { background-color: #059669; }
+          header button[onclick*="openReceiptModal"] { background-color: #4f46e5; }
+          header button[onclick*="confirmResetData"] { background-color: #fee2e2; color: #dc2626 !important; border: 1px solid #fecaca; }
+          main { padding: 16px; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+          section, div[class*="bg-slate-800"] { border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04); }
+          section > div[class*="grid"] { display: flex; flex-direction: column; gap: 12px; }
+          label { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
+          h2 { font-size: 17px; font-weight: 800; margin: 0 0 8px 0; }
+          h3 { font-size: 15px; font-weight: 700; margin: 0 0 10px 0; }
+          #displayTotalIncome, #displayTotalExpenses, #displayNetBalance { font-size: 26px; font-weight: 900; margin: 4px 0; }
+          #displayTotalIncome { color: #059669 !important; }
+          #displayTotalExpenses { color: #e11d48 !important; }
+          #displayNetBalance { color: #0284c7 !important; }
+          input, select { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 8px; }
+          form button[type="submit"] { width: 100%; background-color: #0284c7; color: #ffffff !important; border: none; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 700; margin-top: 4px; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; }
+          th { text-align: left; padding: 8px; font-size: 11px; text-transform: uppercase; }
+          td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+          footer { border-top: 1px solid #e2e8f0; padding: 14px; text-align: center; font-size: 11px; }
+        `;
+        doc.head.appendChild(st);
       }
+
 
       // 1. Cambiar fondo base de html y body a blanco limpio
       doc.documentElement.style.setProperty('background-color', '#f8fafc', 'important');
