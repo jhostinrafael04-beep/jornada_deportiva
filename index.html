@@ -512,7 +512,7 @@
           const esIngreso = tipo === 'INGRESO';
 
           // Encabezado
-          pdf.setFillColor(15, 23, 42);
+          pdf.setFillColor(2, 132, 199);
           pdf.rect(0, 0, 360, 75, 'F');
           pdf.setTextColor(255, 255, 255);
           pdf.setFont("helvetica", "bold");
@@ -693,7 +693,7 @@
           const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
 
           // Encabezado oscuro con Logo y Entidad
-          pdf.setFillColor(15, 23, 42);
+          pdf.setFillColor(2, 132, 199);
           pdf.rect(0, 0, 612, 95, 'F');
 
           let inicioTextoX = 40;
@@ -807,7 +807,7 @@
           const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
           const esIngreso = tipo === 'INGRESO';
 
-          pdf.setFillColor(15, 23, 42);
+          pdf.setFillColor(2, 132, 199);
           pdf.rect(0, 0, 360, 105, 'F');
 
           let textoX = 180;
@@ -914,6 +914,7 @@
   <script>
      <script>
     // 1. Transformar el tema oscuro del iframe (Finanzas de Jornada) a Blanco limpio
+      <script>
     setInterval(() => {
       const frame = document.getElementById('app-frame');
       if (!frame || !frame.contentWindow || !frame.contentWindow.document) return;
@@ -937,30 +938,6 @@
         doc.head.appendChild(st);
       }
     }, 800);
-
-    // 2. Cambiar el encabezado oscuro a Azul Celeste sin usar .call() sobre métodos indefinidos
-    setInterval(() => {
-      const lib = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-      const proto = lib && (lib.prototype || lib.API);
-      if (proto && typeof proto.output === 'function' && !proto._celesteListo) {
-        const origOutput = proto.output;
-        proto.output = function() {
-          if (this.internal && Array.isArray(this.internal.pages)) {
-            for (let i = 1; i < this.internal.pages.length; i++) {
-              if (Array.isArray(this.internal.pages[i])) {
-                this.internal.pages[i] = this.internal.pages[i].map(line =>
-                  typeof line === 'string'
-                    ? line.replace(/0\.059 0\.090 0\.165 rg/g, '0.008 0.518 0.780 rg')
-                    : line
-                );
-              }
-            }
-          }
-          return origOutput.apply(this, arguments);
-        };
-        proto._celesteListo = true;
-      }
-    }, 500);
   </script>
       </body>
   </html>
