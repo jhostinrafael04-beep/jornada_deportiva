@@ -912,6 +912,7 @@
     #etiqueta-usuario { color: #0284c7 !important; }
   </style>
   <script>
+     <script>
     // 1. Transformar el tema oscuro del iframe (Finanzas de Jornada) a Blanco limpio
     setInterval(() => {
       const frame = document.getElementById('app-frame');
@@ -937,13 +938,14 @@
       }
     }, 800);
 
-    // 2. Cambiar el color oscuro del PDF (RGB 15,23,42) a Azul Celeste (RGB 2,132,199) al exportar
+    // 2. Cambiar el encabezado oscuro a Azul Celeste sin usar .call() sobre métodos indefinidos
     setInterval(() => {
       const lib = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-      if (lib && lib.API && !lib.API._celesteParchado) {
-        const origOutput = lib.API.output;
-        lib.API.output = function(type, options) {
-          if (this.internal && this.internal.pages) {
+      const proto = lib && (lib.prototype || lib.API);
+      if (proto && typeof proto.output === 'function' && !proto._celesteListo) {
+        const origOutput = proto.output;
+        proto.output = function() {
+          if (this.internal && Array.isArray(this.internal.pages)) {
             for (let i = 1; i < this.internal.pages.length; i++) {
               if (Array.isArray(this.internal.pages[i])) {
                 this.internal.pages[i] = this.internal.pages[i].map(line =>
@@ -954,9 +956,9 @@
               }
             }
           }
-          return origOutput.call(this, type, options);
+          return origOutput.apply(this, arguments);
         };
-        lib.API._celesteParchado = true;
+        proto._celesteListo = true;
       }
     }, 500);
   </script>
