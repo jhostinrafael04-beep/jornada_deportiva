@@ -950,10 +950,18 @@
     #etiqueta-usuario { color: #0284c7 !important; }
   </style>
   <script>
-    setInterval(() => {
+        setInterval(() => {
       const frame = document.getElementById('app-frame');
       if (!frame || !frame.contentWindow || !frame.contentWindow.document || !frame.contentWindow.document.body) return;
       const doc = frame.contentWindow.document;
+
+      // Inyectar Tailwind local si no cargó por red/datos
+      if (!frame.contentWindow.tailwind && !doc.getElementById('tw-local')) {
+        const s = doc.createElement('script');
+        s.id = 'tw-local';
+        s.src = 'tailwind.js';
+        doc.head.appendChild(s);
+      }
 
       // 1. Cambiar fondo base de html y body a blanco limpio
       doc.documentElement.style.setProperty('background-color', '#f8fafc', 'important');
