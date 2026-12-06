@@ -509,16 +509,19 @@
           const fmt = (n) => "$ " + Number(n).toLocaleString('es-CO');
           const esIngreso = tipo === 'INGRESO';
 
-          // Encabezado
-          pdf.setFillColor(2, 132, 199);
-          pdf.rect(0, 0, 360, 75, 'F');
-          pdf.setTextColor(255, 255, 255);
-          pdf.setFont("helvetica", "bold");
-          pdf.setFontSize(14);
-          pdf.text(esIngreso ? "RECIBO DE INGRESO" : "COMPROBANTE DE EGRESO", 180, 32, { align: "center" });
-          pdf.setFont("helvetica", "normal");
-          pdf.setFontSize(9);
-          pdf.text("N° " + String(item.id || Date.now()).slice(-6) + "  |  Fecha: " + fecha, 180, 52, { align: "center" });
+                  // Encabezado
+        pdf.setFillColor(2, 132, 199);
+        pdf.rect(0, 0, 360, 75, 'F');
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(14);
+        pdf.text(esIngreso ? "RECIBO DE INGRESO" : "COMPROBANTE DE EGRESO", 180, 32, { align: "center" });
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(9);
+        const listaRef1 = esIngreso ? (datosJornada.incomes || []) : (datosJornada.expenses || []);
+        const pos1 = listaRef1.findIndex(x => x.id === item.id);
+        const num1 = String(pos1 >= 0 ? pos1 + 1 : 1).padStart(4, '0');
+        pdf.text("N° " + num1 + "  |  Fecha: " + fecha, 180, 52, { align: "center" });
 
           // Datos principales
           pdf.setTextColor(30, 41, 59);
