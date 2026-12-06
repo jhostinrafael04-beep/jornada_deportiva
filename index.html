@@ -914,30 +914,46 @@
   <script>
      <script>
     // 1. Transformar el tema oscuro del iframe (Finanzas de Jornada) a Blanco limpio
-      <script>
+       <script>
     setInterval(() => {
       const frame = document.getElementById('app-frame');
-      if (!frame || !frame.contentWindow || !frame.contentWindow.document) return;
+      if (!frame || !frame.contentWindow || !frame.contentWindow.document || !frame.contentWindow.document.body) return;
       const doc = frame.contentWindow.document;
-      if (doc.head && !doc.getElementById('tema-blanco-inyectado')) {
+      if (!doc.getElementById('tema-blanco-inyectado')) {
         const st = doc.createElement('style');
         st.id = 'tema-blanco-inyectado';
         st.textContent = `
-          html, body { background-color: #f8fafc !important; color: #0f172a !important; }
-          header { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
-          header h1 { color: #0f172a !important; }
-          section, div[class*="bg-slate-800"] { background-color: #ffffff !important; border-color: #e2e8f0 !important; color: #0f172a !important; }
-          input, select { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
-          h2, h3, strong { color: #0f172a !important; }
-          p, span, td, th, label { color: #334155 !important; }
-          thead, tr[class*="bg-slate-900"] { background-color: #f1f5f9 !important; }
-          footer { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
-          #receiptModal, #receiptContent { background-color: #ffffff !important; color: #0f172a !important; }
-          #receiptContent div[class*="bg-slate-900"], #receiptContent div[class*="bg-slate-900"] * { background-color: #0284c7 !important; color: #ffffff !important; }
+          html, html body { background-color: #f8fafc !important; color: #0f172a !important; }
+          html body header { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
+          html body header h1 { color: #0f172a !important; }
+          html body section,
+          html body div[class*="bg-slate-800"],
+          html body div[class*="bg-slate-900"] {
+            background-color: #ffffff !important;
+            border-color: #e2e8f0 !important;
+            color: #0f172a !important;
+          }
+          html body input,
+          html body select {
+            background-color: #f1f5f9 !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+          }
+          html body h2, html body h3, html body strong { color: #0f172a !important; }
+          html body p, html body span, html body td, html body th, html body label { color: #334155 !important; }
+          html body thead, html body tr[class*="bg-slate-900"] { background-color: #f1f5f9 !important; }
+          html body footer { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
+          html body #receiptModal { background-color: rgba(15, 23, 42, 0.7) !important; }
+          html body #receiptContent { background-color: #ffffff !important; color: #0f172a !important; }
+          html body #receiptContent div[class*="bg-slate-900"],
+          html body #receiptContent div[class*="bg-slate-900"] * {
+            background-color: #0284c7 !important;
+            color: #ffffff !important;
+          }
         `;
-        doc.head.appendChild(st);
+        doc.body.appendChild(st);
       }
-    }, 800);
+    }, 600);
   </script>
       </body>
   </html>
