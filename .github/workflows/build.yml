@@ -27,7 +27,7 @@ jobs:
             git push
           fi
 
-            - name: Preparar carpeta web sin alterar el HTML original
+      - name: Preparar carpeta web sin alterar el HTML original
         run: |
           mkdir -p www
           cp index.html www/index.html
