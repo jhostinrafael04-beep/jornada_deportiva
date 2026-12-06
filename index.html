@@ -899,7 +899,7 @@
         }
       };
     </script>
-     <!-- FILTRO AUTOMÁTICO DE COLORES (INICIO BLANCO + PDF AZUL CELESTE) -->
+    <!-- FILTRO AUTOMÁTICO DE COLORES (APP EN BLANCO + PDF AZUL CELESTE SIN ERRORES) -->
   <style>
     #pantalla-terminos, #pantalla-login { background-color: #f8fafc !important; color: #0f172a !important; }
     #pantalla-login > div, #modal-terminos > div { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
@@ -908,21 +908,57 @@
     #pantalla-login input { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
     #pantalla-terminos button:first-child { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #1e293b !important; }
     #btn-entrar { background-color: #0284c7 !important; color: #ffffff !important; }
+    #barra-superior { background-color: #ffffff !important; border-color: #e2e8f0 !important; color: #0f172a !important; }
+    #etiqueta-usuario { color: #0284c7 !important; }
   </style>
   <script>
-    // Intercepta el color oscuro (15, 23, 42) en jsPDF y lo convierte a Azul Celeste (2, 132, 199)
+    // 1. Transformar el tema oscuro del iframe (Finanzas de Jornada) a Blanco limpio
+    setInterval(() => {
+      const frame = document.getElementById('app-frame');
+      if (!frame || !frame.contentWindow || !frame.contentWindow.document) return;
+      const doc = frame.contentWindow.document;
+      if (doc.head && !doc.getElementById('tema-blanco-inyectado')) {
+        const st = doc.createElement('style');
+        st.id = 'tema-blanco-inyectado';
+        st.textContent = `
+          html, body { background-color: #f8fafc !important; color: #0f172a !important; }
+          header { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
+          header h1 { color: #0f172a !important; }
+          section, div[class*="bg-slate-800"] { background-color: #ffffff !important; border-color: #e2e8f0 !important; color: #0f172a !important; }
+          input, select { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+          h2, h3, strong { color: #0f172a !important; }
+          p, span, td, th, label { color: #334155 !important; }
+          thead, tr[class*="bg-slate-900"] { background-color: #f1f5f9 !important; }
+          footer { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
+          #receiptModal, #receiptContent { background-color: #ffffff !important; color: #0f172a !important; }
+          #receiptContent div[class*="bg-slate-900"], #receiptContent div[class*="bg-slate-900"] * { background-color: #0284c7 !important; color: #ffffff !important; }
+        `;
+        doc.head.appendChild(st);
+      }
+    }, 800);
+
+    // 2. Cambiar el color oscuro del PDF (RGB 15,23,42) a Azul Celeste (RGB 2,132,199) al exportar
     setInterval(() => {
       const lib = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-      if (lib && lib.API && !lib.API._celesteAplicado) {
-        const origFill = lib.API.setFillColor;
-        lib.API.setFillColor = function(r, g, b) {
-          if (r === 15 && g === 23 && b === 42) return origFill.call(this, 2, 132, 199);
-          return origFill.apply(this, arguments);
+      if (lib && lib.API && !lib.API._celesteParchado) {
+        const origOutput = lib.API.output;
+        lib.API.output = function(type, options) {
+          if (this.internal && this.internal.pages) {
+            for (let i = 1; i < this.internal.pages.length; i++) {
+              if (Array.isArray(this.internal.pages[i])) {
+                this.internal.pages[i] = this.internal.pages[i].map(line =>
+                  typeof line === 'string'
+                    ? line.replace(/0\.059 0\.090 0\.165 rg/g, '0.008 0.518 0.780 rg')
+                    : line
+                );
+              }
+            }
+          }
+          return origOutput.call(this, type, options);
         };
-        lib.API._celesteAplicado = true;
+        lib.API._celesteParchado = true;
       }
     }, 500);
   </script>
-
-  </body>
+      </body>
   </html>
