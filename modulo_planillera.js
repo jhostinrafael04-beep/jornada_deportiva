@@ -4,7 +4,7 @@
   // Función global para actualizar la APK desde GitHub Releases
   window.grcActualizarApp = async function () {
     try {
-      const res = await fetch(`https://github.com{REPO_GITHUB}/releases/latest`);
+      const res = await fetch(`https://api.github.com/repos/${REPO_GITHUB}/releases/latest`);
       if (!res.ok) throw new Error();
       const data = await res.json();
       const apk = (data.assets || []).find(a => a.name.endsWith('.apk'));
