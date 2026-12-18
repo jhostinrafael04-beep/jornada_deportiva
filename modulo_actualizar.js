@@ -7,7 +7,7 @@
       e.stopPropagation();
     }
     try {
-      const apiBase = ['https://', 'https://github.com', '/repos/'].join('');
+      const apiBase = ['https://api.github.com/repos/${REPO_GITHUB}/releases/latest'].join('');
       const res = await fetch(apiBase + REPO_GITHUB + '/releases/latest');
       if (!res.ok) throw new Error();
       const data = await res.json();
