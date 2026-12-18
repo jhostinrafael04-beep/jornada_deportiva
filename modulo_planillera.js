@@ -1,43 +1,13 @@
 (function () {
-  const REPO_GITHUB = 'jhostinrafael04-beep/jornada_deportiva';
-
-  window.grcActualizarApp = async function () {
-    try {
-      const apiBase = ['https://api.github.com/repos/${REPO_GITHUB}/releases/latest'].join('');
-      const res = await fetch(apiBase + REPO_GITHUB + '/releases/latest');
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      const apk = (data.assets || []).find(a => a.name.endsWith('.apk'));
-      const url = apk ? apk.browser_download_url : data.html_url;
-      if (confirm('Nueva versión disponible: ' + (data.name || data.tag_name) + '\n\n¿Descargar e instalar actualización ahora?')) {
-        window.open(url, '_blank');
-      }
-    } catch (e) {
-      alert('No se pudo verificar actualizaciones. Revisa tu conexión a internet.');
-    }
-  };
-
-  window.grcAbrirFirmaPDF = function () {
-    const pdfBase64 = localStorage.getItem('grc_firma_pdf_data');
-    if (!pdfBase64) {
-      alert('No hay ningún archivo PDF de firma guardado.');
-      return;
-    }
-    const w = window.open();
-    if (w) {
-      const iframe = w.document.createElement('iframe');
-      iframe.src = pdfBase64;
-      iframe.style.cssText = 'border:0;width:100%;height:100%;';
-      w.document.body.style.margin = '0';
-      w.document.body.appendChild(iframe);
-    } else {
-      window.open(pdfBase64, '_blank');
-    }
-  };
+  // Limpieza de seguridad de archivos pesados anteriores para evitar congelamientos
+  try {
+    const viejoPdf = localStorage.getItem('grc_firma_pdf_data');
+    if (viejoPdf) localStorage.removeItem('grc_firma_pdf_data');
+  } catch (e) {}
 
   function cargarPdfJs(callback) {
     if (window.pdfjsLib) return callback();
-    const cdn = ['https://', 'https://cloudflare.com', '/ajax/libs/pdf.js/3.11.174/'].join('');
+    const cdn = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'].join('');
     const s = document.createElement('script');
     s.src = cdn + 'pdf.min.js';
     s.onload = function () {
@@ -50,7 +20,64 @@
     document.head.appendChild(s);
   }
 
-  function inicializarModulo() {
+  function abrirVisorFirma(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const firmaImg = localStorage.getItem('grc_firma_img_data');
+    const nombre = localStorage.getItem('grc_nombre_planillera') || 'Sin nombre';
+    const cedula = localStorage.getItem('grc_cedula_planillera') || '';
+
+    if (!firmaImg) {
+      alert('No hay ninguna firma guardada todavía.');
+      return;
+    }
+
+    const anterior = document.getElementById('grcModalVisorFirma');
+    if (anterior) anterior.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'grcModalVisorFirma';
+    overlay.style.cssText =
+      'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(15,23,42,0.75); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;';
+
+    const caja = document.createElement('div');
+    caja.style.cssText =
+      'background:#fff; border-radius:12px; max-width:420px; width:100%; padding:20px; text-align:center; font-family:sans-serif; box-shadow:0 10px 25px rgba(0,0,0,0.3);';
+
+    const titulo = document.createElement('h3');
+    titulo.textContent = 'Firma de Responsable de Planilla';
+    titulo.style.cssText = 'margin:0 0 12px 0; font-size:16px; color:#0f172a;';
+
+    const img = document.createElement('img');
+    img.src = firmaImg;
+    img.style.cssText = 'max-height:160px; max-width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#f8fafc; margin-bottom:10px;';
+
+    const info = document.createElement('div');
+    info.textContent = nombre + (cedula ? ' — C.I. ' + cedula : '');
+    info.style.cssText = 'font-weight:bold; font-size:13px; color:#334155; margin-bottom:16px;';
+
+    const btnCerrar = document.createElement('button');
+    btnCerrar.type = 'button';
+    btnCerrar.textContent = 'Cerrar';
+    btnCerrar.style.cssText =
+      'background:#0f172a; color:#fff; border:none; padding:10px 20px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; width:100%;';
+    btnCerrar.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      overlay.remove();
+    });
+
+    caja.appendChild(titulo);
+    caja.appendChild(img);
+    caja.appendChild(info);
+    caja.appendChild(btnCerrar);
+    overlay.appendChild(caja);
+    document.body.appendChild(overlay);
+  }
+
+  function inicializarPlanillera() {
     if (document.getElementById('grcModuloPlanillera')) return;
 
     const panel = document.createElement('div');
@@ -58,38 +85,24 @@
     panel.style.cssText =
       'max-width:900px; margin:20px auto; padding:16px; background:#ffffff; border:2px solid #0284c7; border-radius:12px; font-family:sans-serif; box-shadow:0 2px 10px rgba(0,0,0,0.08);';
 
-    // Encabezado del módulo
-    const header = document.createElement('div');
-    header.style.cssText =
-      'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;';
+    const titulo = document.createElement('div');
+    titulo.textContent = '📄 Responsable de Planilla (Nombre, Documento y Firma PDF)';
+    titulo.style.cssText =
+      'font-size:16px; font-weight:bold; color:#0f172a; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;';
+    panel.appendChild(titulo);
 
-    const titulo = document.createElement('strong');
-    titulo.textContent = '📄 Responsable de Planilla y Firma Oficial (PDF)';
-    titulo.style.cssText = 'font-size:16px; color:#0f172a;';
-
-    const btnActualizar = document.createElement('button');
-    btnActualizar.type = 'button';
-    btnActualizar.textContent = '↻ Actualizar Aplicación';
-    btnActualizar.style.cssText =
-      'background:#0284c7; color:#fff; border:none; padding:7px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;';
-    btnActualizar.onclick = window.grcActualizarApp;
-
-    header.appendChild(titulo);
-    header.appendChild(btnActualizar);
-    panel.appendChild(header);
-
-    // Campos de Nombre y Documento
+    // Inputs Nombre y Cédula
     const gridInputs = document.createElement('div');
     gridInputs.style.cssText =
       'display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:12px;';
 
     const wrapNombre = document.createElement('div');
     const lblNombre = document.createElement('label');
-    lblNombre.textContent = 'Nombre de la Planillera / Responsable';
+    lblNombre.textContent = 'Nombre de la Responsable de Planilla';
     lblNombre.style.cssText = 'display:block; font-size:12px; font-weight:bold; color:#334155; margin-bottom:4px;';
     const inputNombre = document.createElement('input');
     inputNombre.type = 'text';
-    inputNombre.placeholder = 'Ej. María Fernanda López';
+    inputNombre.placeholder = 'Escribe el nombre completo...';
     inputNombre.style.cssText =
       'width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #94a3b8; border-radius:6px; font-size:14px;';
     wrapNombre.appendChild(lblNombre);
@@ -97,7 +110,7 @@
 
     const wrapCedula = document.createElement('div');
     const lblCedula = document.createElement('label');
-    lblCedula.textContent = 'C.I. / Documento de Identidad';
+    lblCedula.textContent = 'Documento de Identidad (C.I.)';
     lblCedula.style.cssText = 'display:block; font-size:12px; font-weight:bold; color:#334155; margin-bottom:4px;';
     const inputCedula = document.createElement('input');
     inputCedula.type = 'text';
@@ -111,7 +124,7 @@
     gridInputs.appendChild(wrapCedula);
     panel.appendChild(gridInputs);
 
-    // Zona de subida de PDF
+    // Zona Firma PDF
     const boxPdf = document.createElement('div');
     boxPdf.style.cssText =
       'background:#f8fafc; border:1px dashed #64748b; border-radius:8px; padding:12px; margin-bottom:12px;';
@@ -120,7 +133,7 @@
     topPdf.style.cssText =
       'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;';
     const lblPdf = document.createElement('label');
-    lblPdf.textContent = 'Subir Firma en PDF (Se estampará en el reporte y en todos los recibos)';
+    lblPdf.textContent = 'Subir Firma en PDF';
     lblPdf.style.cssText = 'font-size:12px; font-weight:bold; color:#334155;';
 
     const btnBorrarPDF = document.createElement('button');
@@ -142,15 +155,16 @@
       'display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; background:#e0f2fe; border:1px solid #7dd3fc; padding:8px 12px; border-radius:6px;';
     const nombreArchivoPDF = document.createElement('span');
     nombreArchivoPDF.style.cssText = 'font-size:12px; font-weight:bold; color:#0369a1;';
-    const btnVerPDF = document.createElement('button');
-    btnVerPDF.type = 'button';
-    btnVerPDF.textContent = '👁️ Ver PDF';
-    btnVerPDF.style.cssText =
-      'background:#0369a1; color:#fff; border:none; padding:5px 10px; border-radius:5px; font-size:11px; font-weight:bold; cursor:pointer;';
-    btnVerPDF.onclick = window.grcAbrirFirmaPDF;
+
+    const btnVerFirma = document.createElement('button');
+    btnVerFirma.type = 'button';
+    btnVerFirma.textContent = '👁️ Ver Firma';
+    btnVerFirma.style.cssText =
+      'background:#0369a1; color:#fff; border:none; padding:6px 12px; border-radius:5px; font-size:11px; font-weight:bold; cursor:pointer;';
+    btnVerFirma.addEventListener('click', abrirVisorFirma);
 
     estadoPDF.appendChild(nombreArchivoPDF);
-    estadoPDF.appendChild(btnVerPDF);
+    estadoPDF.appendChild(btnVerFirma);
 
     const previewWrap = document.createElement('div');
     previewWrap.style.cssText =
@@ -170,7 +184,7 @@
     footerGuardar.style.cssText = 'display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;';
     const btnGuardar = document.createElement('button');
     btnGuardar.type = 'button';
-    btnGuardar.textContent = '💾 Guardar Nombre, Documento y Firma';
+    btnGuardar.textContent = '💾 Guardar Datos y Firma';
     btnGuardar.style.cssText =
       'background:#16a34a; color:#fff; border:none; padding:10px 20px; border-radius:8px; font-size:14px; font-weight:bold; cursor:pointer;';
     const msgGuardado = document.createElement('span');
@@ -180,7 +194,6 @@
     footerGuardar.appendChild(msgGuardado);
     panel.appendChild(footerGuardar);
 
-    // Insertar en el documento
     const nodos = Array.from(document.querySelectorAll('h1, h2, h3, h4, div'));
     const nodoReporte = nodos.find(el => el.textContent && el.textContent.toUpperCase().includes('REPORTE FINANCIERO'));
     if (nodoReporte && nodoReporte.parentNode) {
@@ -189,7 +202,6 @@
       document.body.appendChild(panel);
     }
 
-    let pdfTemporalBase64 = localStorage.getItem('grc_firma_pdf_data') || '';
     let pdfTemporalNombre = localStorage.getItem('grc_firma_pdf_nombre') || '';
     let firmaImagenTemporal = localStorage.getItem('grc_firma_img_data') || '';
 
@@ -203,51 +215,54 @@
         return;
       }
 
-      if (archivo.size > 3 * 1024 * 1024) {
-        alert('El PDF supera los 3 MB. Usa un PDF más liviano.');
-        inputPDF.value = '';
-        return;
-      }
-
-      msgGuardado.textContent = '⏳ Procesando PDF...';
+            msgGuardado.textContent = '⏳ Procesando PDF...';
 
       const lector = new FileReader();
       lector.onload = function (ev) {
-        pdfTemporalBase64 = ev.target.result;
+        const bufferPdf = ev.target.result;
         pdfTemporalNombre = archivo.name;
 
         cargarPdfJs(async function (err) {
-          if (!err && window.pdfjsLib) {
-            try {
-              const pdf = await window.pdfjsLib.getDocument(pdfTemporalBase64).promise;
-              const page = await pdf.getPage(1);
-              const viewport = page.getViewport({ scale: 1.5 });
-              const canvas = document.createElement('canvas');
-              canvas.width = viewport.width;
-              canvas.height = viewport.height;
-              await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
-              firmaImagenTemporal = canvas.toDataURL('image/png');
-              previewImg.src = firmaImagenTemporal;
-              previewWrap.style.display = 'block';
-            } catch (renderErr) {
-              console.warn('Error al previsualizar PDF:', renderErr);
-            }
+          if (err || !window.pdfjsLib) {
+            msgGuardado.textContent = '❌ No se pudo cargar el lector PDF (revisa internet).';
+            return;
           }
-          estadoPDF.style.display = 'flex';
-          btnBorrarPDF.style.display = 'inline-block';
-          nombreArchivoPDF.textContent = '📄 Listo: ' + pdfTemporalNombre;
-          msgGuardado.textContent = '⚠️ Presiona "Guardar" para aplicar.';
+          try {
+            const pdf = await window.pdfjsLib.getDocument({ data: bufferPdf }).promise;
+            const page = await pdf.getPage(1);
+            const viewportOriginal = page.getViewport({ scale: 1 });
+            const escala = Math.min(1.5, 420 / viewportOriginal.width);
+            const viewport = page.getViewport({ scale: escala });
+
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+
+            firmaImagenTemporal = canvas.toDataURL('image/png');
+            previewImg.src = firmaImagenTemporal;
+            previewWrap.style.display = 'block';
+            estadoPDF.style.display = 'flex';
+            btnBorrarPDF.style.display = 'inline-block';
+            nombreArchivoPDF.textContent = '📄 Listo: ' + pdfTemporalNombre;
+            msgGuardado.textContent = '⚠️ Presiona "Guardar Datos y Firma" para aplicar.';
+          } catch (renderErr) {
+            msgGuardado.textContent = '❌ No se pudo leer ese archivo PDF.';
+          }
         });
       };
-      lector.readAsDataURL(archivo);
+      lector.readAsArrayBuffer(archivo);
     });
 
-    btnGuardar.onclick = function () {
+    btnGuardar.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+
       const nombre = inputNombre.value.trim();
       const cedula = inputCedula.value.trim();
 
       if (!nombre) {
-        alert('Escribe el nombre de la planillera o responsable antes de guardar.');
+        alert('Escribe el nombre de la responsable de planilla antes de guardar.');
         inputNombre.focus();
         return;
       }
@@ -255,26 +270,21 @@
       try {
         localStorage.setItem('grc_nombre_planillera', nombre);
         localStorage.setItem('grc_cedula_planillera', cedula);
-        if (pdfTemporalBase64) {
-          localStorage.setItem('grc_firma_pdf_data', pdfTemporalBase64);
-          localStorage.setItem('grc_firma_pdf_nombre', pdfTemporalNombre);
-        }
-        if (firmaImagenTemporal) {
-          localStorage.setItem('grc_firma_img_data', firmaImagenTemporal);
-        }
+        if (pdfTemporalNombre) localStorage.setItem('grc_firma_pdf_nombre', pdfTemporalNombre);
+        if (firmaImagenTemporal) localStorage.setItem('grc_firma_img_data', firmaImagenTemporal);
 
         msgGuardado.textContent = '✅ ¡Guardado correctamente!';
-        sincronizarTodoElDocumento();
-      } catch (e) {
-        alert('El archivo PDF es muy pesado para guardarse.');
+        estamparFirmasEnDocumentos();
+      } catch (err) {
+        alert('No se pudo guardar en la memoria del dispositivo.');
       }
-    };
+    });
 
-    btnBorrarPDF.onclick = function () {
-      pdfTemporalBase64 = '';
+    btnBorrarPDF.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
       pdfTemporalNombre = '';
       firmaImagenTemporal = '';
-      localStorage.removeItem('grc_firma_pdf_data');
       localStorage.removeItem('grc_firma_pdf_nombre');
       localStorage.removeItem('grc_firma_img_data');
       inputPDF.value = '';
@@ -282,35 +292,34 @@
       previewWrap.style.display = 'none';
       btnBorrarPDF.style.display = 'none';
       msgGuardado.textContent = '🗑️ Firma eliminada.';
-      sincronizarTodoElDocumento();
-    };
+      estamparFirmasEnDocumentos();
+    });
 
-    function crearNodoSello(docObjetivo) {
+    function crearNodoSello() {
       const nombre = localStorage.getItem('grc_nombre_planillera') || '';
       const cedula = localStorage.getItem('grc_cedula_planillera') || '';
       const firmaImg = localStorage.getItem('grc_firma_img_data') || '';
-      const pdfData = localStorage.getItem('grc_firma_pdf_data') || '';
 
-      if (!nombre && !firmaImg && !pdfData) return null;
+      if (!nombre && !firmaImg) return null;
 
-      const contenedor = docObjetivo.createElement('div');
+      const contenedor = document.createElement('div');
       contenedor.className = 'grc-firma-estampada';
       contenedor.style.cssText = 'text-align:center; margin:4px auto; padding:2px;';
 
       if (firmaImg) {
-        const img = docObjetivo.createElement('img');
+        const img = document.createElement('img');
         img.src = firmaImg;
         img.style.cssText = 'max-height:58px; max-width:180px; display:block; margin:0 auto 2px auto;';
         contenedor.appendChild(img);
       }
       if (nombre) {
-        const divNombre = docObjetivo.createElement('div');
+        const divNombre = document.createElement('div');
         divNombre.textContent = nombre;
         divNombre.style.cssText = 'font-weight:bold; font-size:12px; color:#0f172a; line-height:1.2;';
         contenedor.appendChild(divNombre);
       }
       if (cedula) {
-        const divCedula = docObjetivo.createElement('div');
+        const divCedula = document.createElement('div');
         divCedula.textContent = 'C.I. / Doc: ' + cedula;
         divCedula.style.cssText = 'font-size:11px; color:#334155; line-height:1.2;';
         contenedor.appendChild(divCedula);
@@ -318,29 +327,26 @@
       return contenedor;
     }
 
-    function sincronizarTodoElDocumento() {
+    function estamparFirmasEnDocumentos() {
       const nombre = localStorage.getItem('grc_nombre_planillera') || '';
       const cedula = localStorage.getItem('grc_cedula_planillera') || '';
-      const pdfData = localStorage.getItem('grc_firma_pdf_data') || '';
-      const pdfNombre = localStorage.getItem('grc_firma_pdf_nombre') || 'Firma.pdf';
+      const pdfNombre = localStorage.getItem('grc_firma_pdf_nombre') || '';
       const firmaImg = localStorage.getItem('grc_firma_img_data') || '';
 
       if (nombre && !inputNombre.value) inputNombre.value = nombre;
       if (cedula && !inputCedula.value) inputCedula.value = cedula;
 
-      if (pdfData) {
+      if (firmaImg) {
         estadoPDF.style.display = 'flex';
         btnBorrarPDF.style.display = 'inline-block';
-        nombreArchivoPDF.textContent = '✅ Guardado: ' + pdfNombre;
-      }
-      if (firmaImg) {
+        nombreArchivoPDF.textContent = '✅ Guardado: ' + (pdfNombre || 'Firma.pdf');
         previewImg.src = firmaImg;
         previewWrap.style.display = 'block';
       }
 
       const candidatos = Array.from(document.querySelectorAll('p, div, span, td, th, h4, strong, b, label'));
       candidatos.forEach(el => {
-        if (el.closest('#grcModuloPlanillera') || el.closest('.grc-firma-estampada')) return;
+        if (el.closest('#grcModuloPlanillera') || el.closest('.grc-firma-estampada') || el.closest('#grcModalVisorFirma')) return;
         if (el.children.length > 3) return;
 
         const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -352,60 +358,25 @@
           if (!padre) return;
           const anterior = padre.querySelector('.grc-firma-estampada');
           if (anterior) anterior.remove();
-          const nuevo = crearNodoSello(document);
+          const nuevo = crearNodoSello();
           if (nuevo) padre.insertBefore(nuevo, el);
         }
       });
     }
 
-    function inyectarBotonesWhatsApp() {
-      document.querySelectorAll('table tbody tr').forEach(tr => {
-        if (tr.dataset.waListo) return;
-        const celdas = tr.querySelectorAll('td');
-        if (celdas.length >= 3) {
-          tr.dataset.waListo = '1';
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.textContent = 'WhatsApp';
-          btn.style.cssText =
-            'background:#16a34a; color:#fff; border:none; padding:4px 8px; border-radius:5px; font-size:11px; font-weight:bold; margin-left:4px; cursor:pointer;';
-          btn.onclick = function () {
-            const equipo = celdas[0].innerText.trim();
-            const detalle = celdas[1].innerText.trim();
-            const monto = celdas[2].innerText.trim();
-            const planillera = localStorage.getItem('grc_nombre_planillera') || 'Administración';
-            const cedula = localStorage.getItem('grc_cedula_planillera');
-            const texto =
-              '*RECIBO DE PAGO - GRC_KORU*%0A' +
-              '⚽ *Equipo:* ' + encodeURIComponent(equipo) + '%0A' +
-              '📋 *Concepto:* ' + encodeURIComponent(detalle) + '%0A' +
-              '💵 *Valor:* ' + encodeURIComponent(monto) + '%0A' +
-              '✍️ *Planillera:* ' + encodeURIComponent(planillera + (cedula ? ' (C.I. ' + cedula + ')' : ''));
-            const baseWa = ['https://', 'wa.me', '/?text='].join('');
-            window.open(baseWa + texto, '_blank');
-          };
-          celdas[celdas.length - 1].appendChild(btn);
-        }
-      });
-    }
+    estamparFirmasEnDocumentos();
 
-    sincronizarTodoElDocumento();
-    inyectarBotonesWhatsApp();
-
-    let temporizadorObs = null;
+    let temporizador = null;
     const obs = new MutationObserver(function () {
-      clearTimeout(temporizadorObs);
-      temporizadorObs = setTimeout(function () {
-        inyectarBotonesWhatsApp();
-        sincronizarTodoElDocumento();
-      }, 250);
+      clearTimeout(temporizador);
+      temporizador = setTimeout(estamparFirmasEnDocumentos, 300);
     });
     obs.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', inicializarModulo);
+    document.addEventListener('DOMContentLoaded', inicializarPlanillera);
   } else {
-    inicializarModulo();
+    inicializarPlanillera();
   }
 })();
