@@ -262,15 +262,14 @@
     filaBotones.appendChild(msg);
     card.appendChild(filaBotones);
 
-    const mainEl = document.querySelector('main');
-    const gridPrincipal = mainEl ? mainEl.querySelector('.grid.grid-cols-1') : null;
-    if (mainEl && gridPrincipal) {
-      mainEl.insertBefore(card, gridPrincipal);
-    } else if (mainEl) {
-      mainEl.appendChild(card);
+    const todasLasSecciones = Array.from(document.querySelectorAll('section'));
+    const secIngresos = todasLasSecciones.find(s => s.textContent && s.textContent.includes('Ingresos de la Jornada'));
+    if (secIngresos && secIngresos.parentNode) {
+      secIngresos.parentNode.insertBefore(card, secIngresos);
     } else {
       document.body.appendChild(card);
     }
+
 
     let tempNombrePdf = localStorage.getItem('grc_firma_pdf_nombre') || '';
     let tempImgFirma = localStorage.getItem('grc_firma_img_data') || '';
