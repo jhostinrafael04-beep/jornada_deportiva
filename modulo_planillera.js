@@ -364,8 +364,9 @@
     estamparEnModalHTML();
     setInterval(function () {
       instalarParcheEnTodasLasVentanas();
+      construirTarjetaPlanillera();
       estamparEnModalHTML();
-    }, 300);
+    }, 400);
   }
 
   if (document.readyState === 'loading') {
