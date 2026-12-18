@@ -1,48 +1,52 @@
 (function () {
-  const REPO_GITHUB = 'jhostinrafael04-beep/jornada_deportiva';
+  const REPO = 'jhostinrafael04-beep/jornada_deportiva';
 
-  window.grcActualizarApp = async function (e) {
-    if (e) {
+  function ponerBotonActualizar() {
+    if (document.getElementById('grcBtnUpdateTop')) return;
+
+    const btn = document.createElement('span');
+    btn.id = 'grcBtnUpdateTop';
+    btn.textContent = '↻ Actualizar';
+    btn.style.cssText =
+      'background:#0284c7; color:#fff; padding:6px 12px; border-radius:8px; font-family:sans-serif; font-size:12px; font-weight:bold; cursor:pointer; margin-right:8px; display:inline-block;';
+
+    btn.onclick = async function (e) {
       e.preventDefault();
       e.stopPropagation();
-    }
-    try {
-      const apiBase = ['https://api.github.com/repos/${REPO_GITHUB}/releases/latest'].join('');
-      const res = await fetch(apiBase + REPO_GITHUB + '/releases/latest');
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      const apk = (data.assets || []).find(a => a.name.endsWith('.apk'));
-      const url = apk ? apk.browser_download_url : data.html_url;
-
-      if (confirm('Nueva versión disponible: ' + (data.name || data.tag_name) + '\n\n¿Descargar e instalar actualización ahora?')) {
-        window.open(url, '_system');
+      btn.textContent = '⏳ Buscando...';
+      try {
+        const res = await fetch('https://api.github.com/repos/${REPO_GITHUB}/releases/latest');
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const apk = (data.assets || []).find(a => a.name.endsWith('.apk'));
+        const url = apk ? apk.browser_download_url : data.html_url;
+        btn.textContent = '↻ Actualizar';
+        if (confirm('Nueva versión: ' + (data.name || data.tag_name) + '\n\n¿Descargar actualización ahora?')) {
+          window.open(url, '_system');
+        }
+      } catch (err) {
+        btn.textContent = '↻ Actualizar';
+        alert('No se pudo verificar actualizaciones o aún no hay una versión publicada en Releases.');
       }
-    } catch (err) {
-      alert('No se pudo verificar actualizaciones. Revisa tu conexión a internet.');
+    };
+
+    // Buscar el botón "Cerrar sesión" para poner "↻ Actualizar" justo a su lado
+    const elementos = Array.from(document.querySelectorAll('button, a, span, div'));
+    const btnCerrar = elementos.find(el => el.textContent && el.textContent.trim() === 'Cerrar sesión' && el.children.length === 0);
+
+    if (btnCerrar && btnCerrar.parentNode) {
+      btnCerrar.parentNode.insertBefore(btn, btnCerrar);
+    } else {
+      const box = document.createElement('div');
+      box.style.cssText = 'text-align:center; padding:12px;';
+      box.appendChild(btn);
+      document.body.appendChild(box);
     }
-  };
-
-  function crearBotonActualizar() {
-    if (document.getElementById('grcContenedorActualizar')) return;
-
-    const contenedor = document.createElement('div');
-    contenedor.id = 'grcContenedorActualizar';
-    contenedor.style.cssText = 'text-align:center; margin:16px auto; padding:4px;';
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = '↻ Actualizar Aplicación';
-    btn.style.cssText =
-      'background:#0284c7; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-size:13px; font-weight:bold; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.15);';
-    btn.addEventListener('click', window.grcActualizarApp);
-
-    contenedor.appendChild(btn);
-    document.body.appendChild(contenedor);
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', crearBotonActualizar);
+    document.addEventListener('DOMContentLoaded', ponerBotonActualizar);
   } else {
-    crearBotonActualizar();
+    ponerBotonActualizar();
   }
 })();
