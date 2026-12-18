@@ -7,7 +7,7 @@
 
   function cargarPdfJs(callback) {
     if (window.pdfjsLib) return callback();
-    const cdn = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'].join('');
+    const cdn = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
     const s = document.createElement('script');
     s.src = cdn + 'pdf.min.js';
     s.onload = function () {
@@ -70,47 +70,124 @@
     document.body.appendChild(fondo);
   }
 
-  // Parche directo a jsPDF para estampar firma + nombre + documento en todos los recibos y reportes
+  // Crea el bloque visual de la firma para incrustarlo en el HTML de reportes y recibos
+  function crearSelloHTML(doc) {
+    const nombre = localStorage.getItem('grc_nombre_planillera') || '';
+    const cedula = localStorage.getItem('grc_cedula_planillera') || '';
+    const firmaImg = localStorage.getItem('grc_firma_img_data') || '';
+
+    if (!nombre && !firmaImg) return null;
+
+    const wrap = doc.createElement('div');
+    wrap.className = 'grc-sello-oficial';
+    wrap.style.cssText = 'text-align:center; margin:0 auto 4px auto; padding:2px; line-height:1.2;';
+
+    if (firmaImg) {
+      const img = doc.createElement('img');
+      img.src = firmaImg;
+      img.style.cssText = 'max-height:52px; max-width:160px; display:block; margin:0 auto 3px auto; object-fit:contain;';
+      wrap.appendChild(img);
+    }
+    if (nombre) {
+      const divNom = doc.createElement('div');
+      divNom.textContent = nombre;
+      divNom.style.cssText = 'font-weight:bold; font-size:11px; color:#0f172a;';
+      wrap.appendChild(divNom);
+    }
+    if (cedula) {
+      const divCed = doc.createElement('div');
+      divCed.textContent = 'C.I. ' + cedula;
+      divCed.style.cssText = 'font-size:10px; color:#334155;';
+      wrap.appendChild(divCed);
+    }
+    return wrap;
+  }
+
+  // Estampa la firma en cualquier vista previa HTML (Reporte Oficial, Recibos de Ingreso y Comprobantes de Egreso)
+  function estamparEnVistaPrevia(docObjetivo) {
+    const doc = docObjetivo || document;
+    const firmaImg = localStorage.getItem('grc_firma_img_data') || '';
+    const nombre = localStorage.getItem('grc_nombre_planillera') || '';
+    const cedula = localStorage.getItem('grc_cedula_planillera') || '';
+
+    if (!firmaImg && !nombre) return;
+
+    const nodos = Array.from(doc.querySelectorAll('p, div, span, td, th, h4, strong, b'));
+    nodos.forEach(el => {
+      if (el.closest('#grcTarjetaPlanillera') || el.closest('.grc-sello-oficial') || el.closest('#grcModalFirma')) return;
+      if (el.children.length > 2) return;
+
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+      const esEncargadoCampo = txt.includes('encargado de campo') || txt.includes('encargado del campo');
+      const esFirmaSello = txt.includes('firma / sello') || txt.includes('firma/sello');
+
+      if (esEncargadoCampo || esFirmaSello) {
+        const contenedorColumna = el.parentNode;
+        if (!contenedorColumna) return;
+
+        // Evitar duplicar si ya está estampado con los mismos datos
+        const selloExistente = contenedorColumna.querySelector('.grc-sello-oficial');
+        if (selloExistente) {
+          if (selloExistente.dataset.firmaHash === (nombre + '|' + cedula + '|' + firmaImg.length)) return;
+          selloExistente.remove();
+        }
+
+        const nuevoSello = crearSelloHTML(doc);
+        if (nuevoSello) {
+          nuevoSello.dataset.firmaHash = nombre + '|' + cedula + '|' + firmaImg.length;
+          // Insertar justo encima de la línea de firma (o antes del texto "Firma...")
+          const lineaDivisoria = contenedorColumna.querySelector('hr, [class*="border-t"]');
+          if (lineaDivisoria) {
+            contenedorColumna.insertBefore(nuevoSello, lineaDivisoria);
+          } else {
+            contenedorColumna.insertBefore(nuevoSello, el);
+          }
+        }
+
+        // Si debajo dice "C.I. / N° Identificación" genérico, actualizarlo con la cédula real
+        if (cedula) {
+          const hermanos = Array.from(contenedorColumna.querySelectorAll('p, div, span'));
+          hermanos.forEach(h => {
+            if (h.textContent && h.textContent.toLowerCase().includes('n° identificación')) {
+              h.textContent = 'C.I. ' + cedula;
+            }
+          });
+        }
+      }
+    });
+  }
+
+  // También intercepta jsPDF por si algún recibo usa dibujo directo
   function instalarParcheJsPDF() {
     const JsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
     if (!JsPDFClass || JsPDFClass.prototype._grcFirmaInstalada) return;
-
     JsPDFClass.prototype._grcFirmaInstalada = true;
+
     const textOriginal = JsPDFClass.prototype.text;
-
-    JsPDFClass.prototype.text = function (texto, x, y, opciones) {
-      const resultado = textOriginal.apply(this, arguments);
-
+    JsPDFClass.prototype.text = function (texto, x, y) {
+      const res = textOriginal.apply(this, arguments);
       try {
         const str = Array.isArray(texto) ? texto.join(' ') : String(texto || '');
         const limpio = str.toLowerCase();
-
-        const esLineaRecibo = limpio.includes('firma / sello') || limpio.includes('firma/sello');
-        const esLineaBalance = limpio.includes('encargado de campo') || limpio.includes('encargado del campo');
-
-        if ((esLineaRecibo || esLineaBalance) && typeof x === 'number' && typeof y === 'number') {
+        if (
+          (limpio.includes('firma / sello') || limpio.includes('firma/sello') || limpio.includes('encargado de campo')) &&
+          typeof x === 'number' &&
+          typeof y === 'number'
+        ) {
           const nombre = localStorage.getItem('grc_nombre_planillera') || '';
           const cedula = localStorage.getItem('grc_cedula_planillera') || '';
           const firmaImg = localStorage.getItem('grc_firma_img_data') || '';
-
-          if (firmaImg) {
-            this.addImage(firmaImg, 'PNG', x - 20, y - 24, 40, 14);
-          }
-
+          if (firmaImg) this.addImage(firmaImg, 'PNG', x - 20, y - 24, 40, 14);
           if (nombre || cedula) {
-            const fontSizePrevio = this.getFontSize();
+            const sz = this.getFontSize();
             this.setFontSize(7.5);
-            this.setTextColor(30, 41, 59);
-            const lineaDatos = nombre + (cedula ? ' - C.I. ' + cedula : '');
-            textOriginal.call(this, lineaDatos, x, y - 6, { align: 'center' });
-            this.setFontSize(fontSizePrevio);
+            textOriginal.call(this, nombre + (cedula ? ' - C.I. ' + cedula : ''), x, y - 6, { align: 'center' });
+            this.setFontSize(sz);
           }
         }
-      } catch (err) {
-        console.warn('Error estampando firma en PDF:', err);
-      }
-
-      return resultado;
+      } catch (e) {}
+      return res;
     };
   }
 
@@ -209,7 +286,6 @@
     filaBotones.appendChild(msg);
     card.appendChild(filaBotones);
 
-        // Ubicar la tarjeta justo antes de "Ingresos de la Jornada" (debajo de Balance Neto)
     const encabezados = Array.from(document.querySelectorAll('h1, h2, h3, div, span'));
     const seccionIngresos = encabezados.find(el => el.textContent && el.textContent.trim() === 'Ingresos de la Jornada');
     if (seccionIngresos && seccionIngresos.parentNode && seccionIngresos.parentNode.parentNode) {
@@ -287,6 +363,7 @@
       if (tempImgFirma) localStorage.setItem('grc_firma_img_data', tempImgFirma);
       msg.textContent = '✅ ¡Guardado! Se incluirá en los PDFs.';
       actualizarVista();
+      estamparEnVistaPrevia(document);
     };
 
     btnQuitar.onclick = function (e) {
@@ -307,6 +384,17 @@
   function iniciar() {
     instalarParcheJsPDF();
     construirTarjetaPlanillera();
+    estamparEnVistaPrevia(document);
+
+    let timer = null;
+    const obs = new MutationObserver(function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        estamparEnVistaPrevia(document);
+        instalarParcheJsPDF();
+      }, 150);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
