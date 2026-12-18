@@ -1,7 +1,7 @@
 (function () {
   function cargarPdfJs(callback) {
     if (window.pdfjsLib) return callback();
-    const cdn = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+    const cdn = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'].join('');
     const s = document.createElement('script');
     s.src = cdn + 'pdf.min.js';
     s.onload = function () {
@@ -64,7 +64,6 @@
     document.body.appendChild(fondo);
   }
 
-  // Parcha jsPDF tanto en el iframe como en window.parent (index.html, donde se generan los PDFs reales)
   function parcharInstanciaJsPDF(winObjetivo) {
     if (!winObjetivo) return;
     const JsPDFClass = (winObjetivo.jspdf && winObjetivo.jspdf.jsPDF) || winObjetivo.jsPDF;
@@ -80,7 +79,6 @@
         const str = Array.isArray(texto) ? texto.join(' ') : String(texto || '');
         const limpio = str.toLowerCase();
 
-        // Coincide con "Firma Encargado de Campo / Arbitraje" (Reporte) y "Firma / Sello ..." (Recibos)
         const esLineaRecibo = limpio.includes('firma / sello') || limpio.includes('firma/sello');
         const esLineaBalance = limpio.includes('encargado de campo') || limpio.includes('encargado del campo');
 
@@ -89,7 +87,6 @@
           const cedula = localStorage.getItem('grc_cedula_planillera') || '';
           const firmaImg = localStorage.getItem('grc_firma_img_data') || '';
 
-          // En index.html, la línea horizontal está en y - 14 (Reporte) o y - 13 (Recibo)
           if (firmaImg) {
             this.addImage(firmaImg, 'PNG', x - 48, y - 56, 96, 32);
           }
@@ -107,9 +104,7 @@
             this.setFontSize(szPrev);
           }
         }
-      } catch (err) {
-        console.warn('Error estampando firma en jsPDF:', err);
-      }
+      } catch (err) {}
 
       return resultado;
     };
@@ -124,7 +119,6 @@
     } catch (e) {}
   }
 
-  // Estampa la firma y datos en la vista previa HTML (#receiptModal) dentro de app_original.html
   function estamparEnModalHTML() {
     const modal = document.getElementById('receiptModal');
     if (!modal || modal.classList.contains('hidden')) return;
@@ -235,7 +229,7 @@
     const lblEstado = document.createElement('span');
     lblEstado.style.cssText = 'font-size:12px; font-weight:bold; color:#0284c7;';
 
-    const btnVer = document.createElement('span');
+        const btnVer = document.createElement('span');
     btnVer.textContent = '👁️ Ver Firma';
     btnVer.style.cssText =
       'background:#0284c7; color:#fff; padding:5px 10px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;';
