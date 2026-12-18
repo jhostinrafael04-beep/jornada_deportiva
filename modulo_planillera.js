@@ -7,7 +7,7 @@
 
   function cargarPdfJs(callback) {
     if (window.pdfjsLib) return callback();
-    const cdn = ['https://', 'cdnjs', 'about:sanitized'].join('');
+    const cdn = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'].join('');
     const s = document.createElement('script');
     s.src = cdn + 'pdf.min.js';
     s.onload = function () {
